@@ -1,0 +1,11 @@
+"""Grupos de perfis reutilizados nas rotas (um único lugar para ajustar permissões)."""
+from app.models.enums import PerfilUsuario as P
+
+ALL = tuple(P)
+ADMIN = (P.ADMIN,)
+ALUNO = (P.ALUNO,)
+PROFESSOR = (P.PROFESSOR,)
+# Quem pode ler o prontuário/dados clínicos (a recepção NÃO acessa dados clínicos)
+CLINICAL = (P.ALUNO, P.PROFESSOR, P.ADMIN)
+# Quem pode cadastrar/editar o cadastro básico do paciente
+PATIENT_REGISTRY = (P.ALUNO, P.ADMIN, P.RECEPCAO)

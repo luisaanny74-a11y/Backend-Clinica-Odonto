@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import Field
+
+from app.models.enums import PerfilUsuario
+from app.schemas.common import Email, InputSchema, OptStr, OutputSchema, Senha
+
+
+class UsuarioOut(OutputSchema):
+    id: int
+    nome: str
+    email: str
+    matricula: str | None = None
+    perfil: PerfilUsuario
+    ativo: bool
+
+
+class UsuarioDetailOut(UsuarioOut):
+    criado_em: datetime
+    atualizado_em: datetime
+
+
+class UsuarioCreate(InputSchema):
+    nome: str = Field(min_length=2, max_length=150)
+    email: Email
+    senha: Senha
+    matricula: OptStr = Field(default=None, max_length=30)
+    perfil: PerfilUsuario
+
+
+class UsuarioUpdate(InputSchema):
+    """Atualização parcial (campos omitidos são preservados)."""
+
+    nome: str | None = Field(default=None, min_length=2, max_length=150)
+    email: Email | None = None
+    senha: Senha | None = None
+    matricula: OptStr = Field(default=None, max_length=30)
+    perfil: PerfilUsuario | None = None
+
+
+class UsuarioStatusUpdate(InputSchema):
+    ativo: bool
+
+
+class UsuarioListQuery(InputSchema):
+    perfil: PerfilUsuario | None = None
+    ativo: bool | None = None
+    busca: str | None = None

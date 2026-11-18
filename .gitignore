@@ -1,0 +1,19 @@
+# Configuração local e segredos
+.env
+!.env.example
+clinica_odonto_dev.db
+clinica_odonto_dev.db-*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Ambientes virtuais
+.venv/
+venv/
+
+# IDE / SO
+.idea/
+.vscode/
+.DS_Store
