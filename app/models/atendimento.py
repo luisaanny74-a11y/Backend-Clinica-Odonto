@@ -2,6 +2,7 @@ from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Numeric, 
 from sqlalchemy.orm import relationship
 
 from app.extensions import db
+from app.models.enums import StatusFicha
 from app.utils.time import utcnow
 
 
@@ -34,6 +35,40 @@ class Atendimento(db.Model):
     @property
     def finalizado(self) -> bool:
         return self.finalizado_em is not None
+
+    @property
+    def ficha_atual(self):
+        """Ficha mais recente do atendimento, usada pelo resumo do aluno."""
+        if not self.fichas:
+            return None
+        return max(
+            self.fichas,
+            key=lambda ficha: (ficha.criada_em, ficha.id),
+        )
+
+    @property
+    def ficha_id(self) -> int | None:
+        ficha = self.ficha_atual
+        return ficha.id if ficha is not None else None
+
+    @property
+    def status(self) -> StatusFicha | None:
+        ficha = self.ficha_atual
+        return ficha.status if ficha is not None else None
+
+    @property
+    def observacao_correcao(self) -> str | None:
+        ficha = self.ficha_atual
+        if ficha is None or ficha.status != StatusFicha.CORRECAO_SOLICITADA:
+            return None
+        for aprovacao in reversed(ficha.aprovacoes):
+            if aprovacao.observacao and aprovacao.observacao.strip():
+                return aprovacao.observacao
+        return None
+
+    @property
+    def especialidade_nome(self) -> str | None:
+        return self.especialidade.nome if self.especialidade is not None else None
 
 
 class SinaisVitais(db.Model):

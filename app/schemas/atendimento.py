@@ -25,6 +25,10 @@ class AtendimentoOut(OutputSchema):
     aluno_id: int
     iniciado_em: datetime
     finalizado_em: datetime | None = None
+    ficha_id: int | None = None
+    status: StatusFicha | None = None
+    especialidade_nome: str | None = None
+    observacao_correcao: str | None = None
 
 
 class MeusAtendimentosQuery(InputSchema):

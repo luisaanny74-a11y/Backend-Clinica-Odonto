@@ -1,8 +1,19 @@
 from __future__ import annotations
 
+from sqlalchemy import delete
+
 from app import database
 from app.errors import BadRequestError, ForbiddenError, NotFoundError
-from app.models import Aprovacao, Ficha, FichaSemiologia, PerfilUsuario, StatusFicha, Usuario
+from app.extensions import db
+from app.models import (
+    Aprovacao,
+    Ficha,
+    FichaSemiologia,
+    OdontogramaRegistro,
+    PerfilUsuario,
+    StatusFicha,
+    Usuario,
+)
 from app.models.enums import DecisaoAprovacao
 from app.repositories.atendimentos import EspecialidadeRepository
 from app.repositories.fichas import FichaRepository
@@ -35,7 +46,9 @@ class FichaService:
     def _ensure_can_view(user: Usuario, ficha: Ficha) -> None:
         if user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.ADMIN):
             return
-        if user.perfil == PerfilUsuario.ALUNO and ficha.atendimento.aluno_id == user.id:
+        if user.perfil == PerfilUsuario.ALUNO and (
+            ficha.atendimento.aluno_id == user.id or ficha.status == StatusFicha.APROVADA
+        ):
             return
         raise ForbiddenError("Você não tem permissão para acessar esta ficha.")
 
@@ -104,10 +117,24 @@ class FichaService:
 
     def delete(self, aluno: Usuario, ficha_id: int) -> None:
         ficha = self._get(ficha_id)
-        self._ensure_responsible_student(aluno, ficha, "Apenas o aluno responsável pode excluir a ficha.")
+        self._ensure_responsible_student(
+            aluno, ficha, "Apenas o aluno responsável pode excluir a ficha."
+        )
         if ficha.status != StatusFicha.RASCUNHO:
             raise BadRequestError("Somente fichas em rascunho podem ser excluídas.")
+
+        atendimento = ficha.atendimento
+        is_only_ficha = all(item.id == ficha.id for item in atendimento.fichas)
+        if is_only_ficha:
+            db.session.execute(
+                delete(OdontogramaRegistro).where(
+                    OdontogramaRegistro.atendimento_id == atendimento.id
+                )
+            )
         self.fichas.delete(ficha)
+        if is_only_ficha:
+            database.flush()
+            db.session.delete(atendimento)
         database.commit("A ficha possui registros vinculados e não pode ser excluída.")
 
     # --- revisão pelo professor -------------------------------------------------------------------

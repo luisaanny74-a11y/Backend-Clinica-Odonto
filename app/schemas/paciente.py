@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator, Field, field_validator
 
-from app.models.enums import TipoAlergia
+from app.models.enums import StatusFicha, TipoAlergia
 from app.schemas.clinico import AlergiaOut, CondicaoPacienteOut, MedicamentoOut
 from app.schemas.common import InputSchema, OptStr, OutputSchema, empty_to_none
 from app.utils.time import utcnow
@@ -110,9 +110,13 @@ class PacienteOut(OutputSchema):
 class ProntuarioAtendimentoOut(OutputSchema):
     id: int
     especialidade_id: int
+    especialidade_nome: str | None = None
     aluno_id: int
     iniciado_em: datetime
     finalizado_em: datetime | None = None
+    ficha_id: int | None = None
+    status: StatusFicha | None = None
+    observacao_correcao: str | None = None
 
 
 class ProntuarioOut(OutputSchema):

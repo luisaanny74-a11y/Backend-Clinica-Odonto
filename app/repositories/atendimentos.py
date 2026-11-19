@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 from app.models import Atendimento, Especialidade, Ficha, SinaisVitais, StatusFicha
@@ -26,7 +27,14 @@ class AtendimentoRepository(BaseRepository[Atendimento]):
 
     def list(self, *, aluno_id: int | None = None, prontuario_id: int | None = None,
              status_ficha: StatusFicha | None = None) -> list[Atendimento]:
-        stmt = select(Atendimento).order_by(Atendimento.iniciado_em.desc(), Atendimento.id.desc())
+        stmt = (
+            select(Atendimento)
+            .options(
+                selectinload(Atendimento.especialidade),
+                selectinload(Atendimento.fichas).selectinload(Ficha.aprovacoes),
+            )
+            .order_by(Atendimento.iniciado_em.desc(), Atendimento.id.desc())
+        )
         if aluno_id is not None:
             stmt = stmt.where(Atendimento.aluno_id == aluno_id)
         if prontuario_id is not None:
