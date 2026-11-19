@@ -70,10 +70,10 @@ def atualizar(paciente_id: int, body: PacienteUpdate):
 
 
 @bp.delete("/<int:paciente_id>")
-@auth_required(*permissions.ADMIN)
+@auth_required(*permissions.PATIENT_DELETE)
 @responds(status=204)
 def excluir(paciente_id: int):
-    """Exclui paciente sem atendimentos (com atendimentos: 409). ADMIN."""
+    """Exclui paciente sem atendimentos (com atendimentos: 409)."""
     pacientes.delete(paciente_id)
 
 

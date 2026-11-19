@@ -9,3 +9,6 @@ PROFESSOR = (P.PROFESSOR,)
 CLINICAL = (P.ALUNO, P.PROFESSOR, P.ADMIN)
 # Quem pode cadastrar/editar o cadastro básico do paciente
 PATIENT_REGISTRY = (P.ALUNO, P.ADMIN, P.RECEPCAO)
+# Excluir cadastros é permitido à administração e à recepção; o serviço bloqueia
+# a remoção quando já existe histórico de atendimentos.
+PATIENT_DELETE = (P.ADMIN, P.RECEPCAO)
