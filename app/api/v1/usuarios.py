@@ -2,6 +2,7 @@ from flask import Blueprint
 
 from app.api.helpers import responds, validate
 from app.schemas.usuario import (
+    UsuarioConviteCreate,
     UsuarioCreate,
     UsuarioDetailOut,
     UsuarioListQuery,
@@ -11,10 +12,12 @@ from app.schemas.usuario import (
 )
 from app.security import permissions
 from app.security.auth import auth_required, current_user
+from app.services.convites import ConviteService
 from app.services.usuarios import UsuarioService
 
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 service = UsuarioService()
+convites = ConviteService()
 
 
 @bp.get("/me")
@@ -41,6 +44,15 @@ def listar(query: UsuarioListQuery):
 def criar(body: UsuarioCreate):
     """Cria um usuário com qualquer perfil. ADMIN."""
     return service.create(body)
+
+
+@bp.post("/convites")
+@auth_required(*permissions.ADMIN)
+@validate(body=UsuarioConviteCreate)
+@responds(UsuarioOut, status=201)
+def convidar(body: UsuarioConviteCreate):
+    """Cadastra um Aluno/Professor inativo e envia por e-mail o link exclusivo de ativação. ADMIN."""
+    return convites.invite(body)
 
 
 @bp.get("/<int:usuario_id>")

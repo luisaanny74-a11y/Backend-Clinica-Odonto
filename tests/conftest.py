@@ -47,7 +47,7 @@ class Api:
         with self.app.app_context():
             usuario = Usuario(
                 nome=f"{perfil.value.title()} {self._n}",
-                email=email or f"{perfil.value.lower()}{self._n}@teste.com",
+                email=email or f"{perfil.value.lower()}{self._n}@sempreuninassau.com.br",
                 senha_hash=hash_password(senha),
                 matricula=f"M{perfil.value[:3]}{self._n}",
                 perfil=perfil,

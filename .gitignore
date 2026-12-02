@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Configuração local e segredos
 .env
 !.env.example
@@ -6,18 +5,10 @@ clinica_odonto_dev.db
 clinica_odonto_dev.db-*
 
 # Python
-=======
-# Local configuration and secrets
-.env
-!.env.example
-
-# Python bytecode and test artifacts
->>>>>>> b5f513143287d9d28ea9803dd9bc2f2d75d2dd4f
 __pycache__/
 *.py[cod]
 .pytest_cache/
 
-<<<<<<< HEAD
 # Ambientes virtuais
 .venv/
 venv/
@@ -26,8 +17,6 @@ venv/
 .idea/
 .vscode/
 .DS_Store
-=======
-# Virtual environments
-.venv/
-venv/
->>>>>>> b5f513143287d9d28ea9803dd9bc2f2d75d2dd4f
+
+# Backups de banco (podem conter dados de pacientes)
+database/backup_*.sql

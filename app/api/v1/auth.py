@@ -1,14 +1,16 @@
 from flask import Blueprint
 
 from app.api.helpers import responds, validate
-from app.schemas.auth import LoginIn, RecuperarSenhaIn, RedefinirSenhaIn, RegistroIn, TokenOut
+from app.schemas.auth import AtivarContaIn, LoginIn, RecuperarSenhaIn, RedefinirSenhaIn, RegistroIn, TokenOut
 from app.schemas.common import MessageOut
 from app.schemas.usuario import UsuarioOut
 from app.security.auth import auth_required, current_claims, current_user
 from app.services.auth import AuthService
+from app.services.convites import ConviteService
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 service = AuthService()
+convites = ConviteService()
 
 
 @bp.post("/registro")
@@ -53,3 +55,12 @@ def redefinir_senha(body: RedefinirSenhaIn):
     """Redefine a senha usando o código recebido por e-mail."""
     service.reset_password(body)
     return {"message": "Senha redefinida com sucesso."}
+
+
+@bp.post("/ativar-conta")
+@validate(body=AtivarContaIn)
+@responds(MessageOut)
+def ativar_conta(body: AtivarContaIn):
+    """Ativa a conta convidada: valida o link, define a senha e envia o e-mail de confirmação."""
+    convites.activate(body)
+    return {"message": "Conta ativada com sucesso. Você já pode entrar na plataforma."}

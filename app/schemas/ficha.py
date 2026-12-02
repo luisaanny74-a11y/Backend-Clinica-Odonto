@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import Field, model_validator
 
@@ -35,7 +35,23 @@ class SemiologiaOut(OutputSchema):
     plano_tratamento: str | None = None
     necessita_encaminhamento: bool | None = False
     especialidade_encaminhamento_id: int | None = None
+    especialidade_encaminhamento_nome: str | None = None
     motivo_encaminhamento: str | None = None
+
+
+class FichaPacienteOut(OutputSchema):
+    id: int
+    prontuario_id: int | None = None
+    nome_completo: str
+    cpf: str | None = None
+    data_nascimento: date | None = None
+    sexo: str | None = None
+
+
+class FichaAlunoOut(OutputSchema):
+    id: int
+    nome: str
+    matricula: str | None = None
 
 
 class FichaOut(OutputSchema):
@@ -48,6 +64,8 @@ class FichaOut(OutputSchema):
     enviada_em: datetime | None = None
     aprovada_em: datetime | None = None
     semiologia: SemiologiaOut | None = None
+    paciente: FichaPacienteOut
+    aluno: FichaAlunoOut
 
 
 class FichaCreateOut(OutputSchema):
@@ -81,6 +99,7 @@ class AprovacaoOut(OutputSchema):
     id: int
     ficha_id: int
     professor_id: int
+    professor_nome: str | None = None
     decisao: DecisaoAprovacao
     observacao: str | None = None
     criado_em: datetime
@@ -96,4 +115,5 @@ class HistoricoStatusOut(OutputSchema):
     status_anterior: str | None = None
     status_novo: str
     usuario_id: int
+    usuario_nome: str | None = None
     criado_em: datetime

@@ -23,6 +23,9 @@ class AtendimentoOut(OutputSchema):
     prontuario_id: int
     especialidade_id: int
     aluno_id: int
+    aluno_nome: str | None = None
+    paciente_id: int | None = None
+    paciente_nome: str | None = None
     iniciado_em: datetime
     finalizado_em: datetime | None = None
     ficha_id: int | None = None

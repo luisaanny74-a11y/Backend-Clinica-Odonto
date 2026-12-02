@@ -43,3 +43,16 @@ class RecuperacaoSenha(db.Model):
     tentativas = Column(Integer, nullable=False, default=0)
     usado_em = Column(DateTime, nullable=True)
     criado_em = Column(DateTime, nullable=False, default=utcnow)
+
+
+class ConviteAtivacao(db.Model):
+    """Convite de uso único enviado por e-mail quando a Coordenação cadastra um Aluno/Professor."""
+
+    __tablename__ = "convites_ativacao"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    expira_em = Column(DateTime, nullable=False)
+    usado_em = Column(DateTime, nullable=True)
+    criado_em = Column(DateTime, nullable=False, default=utcnow)

@@ -93,7 +93,7 @@ def test_recuperacao_de_senha_fluxo_completo(client, aluno):
 def test_recuperacao_nao_revela_emails_e_limita_tentativas(client, aluno):
     usuario, _ = aluno
     n = len(ConsoleMailer.outbox)
-    r1 = client.post(f"{A}/recuperar-senha", json={"email": "naoexiste@teste.com"})
+    r1 = client.post(f"{A}/recuperar-senha", json={"email": "naoexiste@sempreuninassau.com.br"})
     r2 = client.post(f"{A}/recuperar-senha", json={"email": usuario.email})
     assert r1.status_code == r2.status_code == 200 and r1.json == r2.json
     assert len(ConsoleMailer.outbox) == n + 1

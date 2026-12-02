@@ -129,10 +129,13 @@ def test_autorizacao_da_ficha(client, api, aluno, professor, recepcao, ficha):
 
 def test_excluir_ficha_apenas_rascunho_e_atendimento_com_ficha_bloqueia(client, aluno, atendimento, ficha):
     h = aluno[1]
+    # atendimento com ficha não pode ser excluído diretamente
     assert client.delete(f"{A}/{atendimento['id']}", headers=h).status_code == 409
     assert client.delete(f"{F}/{ficha['id']}", headers=h).status_code == 204
     assert client.get(f"{F}/{ficha['id']}", headers=h).status_code == 404
-    assert client.delete(f"{A}/{atendimento['id']}", headers=h).status_code == 204
+    # era a única ficha: o atendimento é removido junto (regra de FichaService.delete,
+    # e o app avisa o aluno disso antes de excluir)
+    assert client.get(f"{A}/{atendimento['id']}", headers=h).status_code == 404
 
 
 def test_finalizar_atendimento_vira_somente_leitura(client, aluno, atendimento):

@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from flask import current_app
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, EmailStr, StringConstraints
+
+from app.utils.validators import is_institutional_email
 
 
 class InputSchema(BaseModel):
@@ -33,6 +36,17 @@ def _lower(value: str) -> str:
 
 
 Email = Annotated[EmailStr, AfterValidator(_lower)]
+
+
+def _require_institutional(value: str) -> str:
+    domains = current_app.config["INSTITUTIONAL_EMAIL_DOMAINS"]
+    if not is_institutional_email(value, domains):
+        raise ValueError(f"Use um e-mail institucional (ex.: matricula@{domains[0]}).")
+    return value
+
+
+# E-mail restrito aos domínios do grupo Ser Educacional / UNINASSAU (config INSTITUTIONAL_EMAIL_DOMAINS)
+EmailInstitucional = Annotated[EmailStr, AfterValidator(_lower), AfterValidator(_require_institutional)]
 
 
 def _check_password_bytes(value: str) -> str:

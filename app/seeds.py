@@ -17,10 +17,8 @@ from app.repositories.odontograma import CondicaoOdontologicaRepository
 from app.repositories.usuarios import UsuarioRepository
 from app.security.passwords import hash_password, verify_password
 
+# Só a Coordenação: os demais perfis são cadastrados por ela (convite ou tela Usuários).
 TEST_USERS = (
-    ("Aluno de Teste", "aluno@uninassau.edu.br", "aluno123", "TESTE-ALUNO", PerfilUsuario.ALUNO),
-    ("Professor de Teste", "professor@uninassau.edu.br", "professor123", "TESTE-PROF", PerfilUsuario.PROFESSOR),
-    ("Recepção de Teste", "recepcao@uninassau.edu.br", "recepcao123", "TESTE-REC", PerfilUsuario.RECEPCAO),
     ("Coordenadora de Teste", "coordenadora@uninassau.edu.br", "admin123", "TESTE-COORDENADORA", PerfilUsuario.ADMIN),
 )
 
