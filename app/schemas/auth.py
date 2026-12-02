@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from app.schemas.common import Email, InputSchema, OptStr, OutputSchema, Senha
+from app.schemas.common import Email, EmailInstitucional, InputSchema, OptStr, OutputSchema, Senha
 from app.schemas.usuario import UsuarioOut
 
 
@@ -26,10 +26,18 @@ class RegistroIn(InputSchema):
 
 
 class RecuperarSenhaIn(InputSchema):
-    email: Email
+    email: EmailInstitucional
 
 
 class RedefinirSenhaIn(InputSchema):
-    email: Email
+    email: EmailInstitucional
     codigo: str = Field(pattern=r"^\d{6}$")
     nova_senha: Senha
+
+
+class AtivarContaIn(InputSchema):
+    """Ativação pelo link do convite: o usuário confirma o e-mail institucional e define a senha."""
+
+    token: str = Field(min_length=20, max_length=128)
+    email: EmailInstitucional
+    senha: Senha

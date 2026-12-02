@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 
 from app.extensions import db
-from app.models import PerfilUsuario, RecuperacaoSenha, TokenRevogado, Usuario
+from app.models import ConviteAtivacao, PerfilUsuario, RecuperacaoSenha, TokenRevogado, Usuario
 from app.repositories.base import BaseRepository
 from app.utils.time import utcnow
 
@@ -69,5 +69,19 @@ class RecuperacaoSenhaRepository(BaseRepository[RecuperacaoSenha]):
         db.session.execute(
             db.update(RecuperacaoSenha)
             .where(RecuperacaoSenha.usuario_id == usuario_id, RecuperacaoSenha.usado_em.is_(None))
+            .values(usado_em=utcnow())
+        )
+
+
+class ConviteAtivacaoRepository(BaseRepository[ConviteAtivacao]):
+    model = ConviteAtivacao
+
+    def get_by_token_hash(self, token_hash: str) -> ConviteAtivacao | None:
+        return db.session.scalar(select(ConviteAtivacao).where(ConviteAtivacao.token_hash == token_hash))
+
+    def invalidate_all(self, usuario_id: int) -> None:
+        db.session.execute(
+            db.update(ConviteAtivacao)
+            .where(ConviteAtivacao.usuario_id == usuario_id, ConviteAtivacao.usado_em.is_(None))
             .values(usado_em=utcnow())
         )

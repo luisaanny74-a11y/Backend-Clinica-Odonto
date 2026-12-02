@@ -30,6 +30,14 @@ class Ficha(db.Model):
         cascade="all, delete-orphan",
     )
 
+    @property
+    def paciente(self):
+        return self.atendimento.prontuario.paciente
+
+    @property
+    def aluno(self):
+        return self.atendimento.aluno
+
 
 class FichaSemiologia(db.Model):
     __tablename__ = "fichas_semiologia"
@@ -49,6 +57,12 @@ class FichaSemiologia(db.Model):
     motivo_encaminhamento = Column(Text, nullable=True)
 
     ficha = relationship("Ficha", back_populates="semiologia")
+    especialidade_encaminhamento = relationship("Especialidade")
+
+    @property
+    def especialidade_encaminhamento_nome(self) -> str | None:
+        especialidade = self.especialidade_encaminhamento
+        return especialidade.nome if especialidade is not None else None
 
 
 class Aprovacao(db.Model):
@@ -64,6 +78,11 @@ class Aprovacao(db.Model):
     criado_em = Column(DateTime, nullable=False, default=utcnow)
 
     ficha = relationship("Ficha", back_populates="aprovacoes")
+    professor = relationship("Usuario")
+
+    @property
+    def professor_nome(self) -> str | None:
+        return self.professor.nome if self.professor is not None else None
 
 
 class HistoricoStatusFicha(db.Model):
@@ -79,3 +98,8 @@ class HistoricoStatusFicha(db.Model):
     criado_em = Column(DateTime, nullable=False, default=utcnow)
 
     ficha = relationship("Ficha", back_populates="historico_status")
+    usuario = relationship("Usuario")
+
+    @property
+    def usuario_nome(self) -> str | None:
+        return self.usuario.nome if self.usuario is not None else None

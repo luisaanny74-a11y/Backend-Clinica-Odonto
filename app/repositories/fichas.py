@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
-from app.models import Aprovacao, Ficha, HistoricoStatusFicha, StatusFicha
+from app.models import Aprovacao, Atendimento, Ficha, HistoricoStatusFicha, Prontuario, StatusFicha
 from app.repositories.base import BaseRepository
 
 
@@ -12,7 +12,16 @@ class FichaRepository(BaseRepository[Ficha]):
     model = Ficha
 
     def list(self, *, status: StatusFicha | None = None) -> list[Ficha]:
-        stmt = select(Ficha).options(selectinload(Ficha.semiologia)).order_by(Ficha.id)
+        atendimento = selectinload(Ficha.atendimento)
+        stmt = (
+            select(Ficha)
+            .options(
+                selectinload(Ficha.semiologia),
+                atendimento.selectinload(Atendimento.aluno),
+                atendimento.selectinload(Atendimento.prontuario).selectinload(Prontuario.paciente),
+            )
+            .order_by(Ficha.id)
+        )
         if status is not None:
             stmt = stmt.where(Ficha.status == status)
         return list(db.session.scalars(stmt))

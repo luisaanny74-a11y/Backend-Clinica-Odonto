@@ -33,7 +33,10 @@ class PacienteRepository(BaseRepository[Paciente]):
         if cpf:
             stmt = stmt.where(Paciente.cpf == cpf)
         elif busca:
-            stmt = stmt.where(Paciente.nome_completo.ilike(f"%{busca}%"))
+            filtro = Paciente.nome_completo.ilike(f"%{busca}%")
+            if busca.isascii() and busca.isdigit():  # código do prontuário (ex.: 000012)
+                filtro = filtro | Paciente.prontuario.has(Prontuario.id == int(busca))
+            stmt = stmt.where(filtro)
         return list(db.session.scalars(stmt))
 
     def list_without_prontuario(self) -> list[Paciente]:
@@ -60,6 +63,7 @@ class ProntuarioRepository(BaseRepository[Prontuario]):
                 selectinload(Prontuario.paciente).selectinload(Paciente.alergias),
                 selectinload(Prontuario.paciente).selectinload(Paciente.medicamentos),
                 selectinload(Prontuario.atendimentos).selectinload(Atendimento.especialidade),
+                selectinload(Prontuario.atendimentos).selectinload(Atendimento.aluno),
                 selectinload(Prontuario.atendimentos)
                 .selectinload(Atendimento.fichas)
                 .selectinload(Ficha.aprovacoes),

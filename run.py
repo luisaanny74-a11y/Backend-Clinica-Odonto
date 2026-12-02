@@ -1,7 +1,7 @@
 """Servidor de desenvolvimento:  python run.py   (http://127.0.0.1:8000)
 
-Em desenvolvimento (APP_ENV=development, AUTO_BOOTSTRAP=true) o banco é criado/atualizado e as
-contas de teste são carregadas automaticamente antes de subir a API.
+Em desenvolvimento (APP_ENV=development, AUTO_BOOTSTRAP=true) o banco é criado/atualizado antes
+de subir a API. As contas de teste só são carregadas com SEED_TEST_USERS=true.
 """
 import os
 
@@ -14,7 +14,7 @@ def _auto_bootstrap() -> None:
     from app.bootstrap import bootstrap
 
     try:
-        bootstrap(app, test_users=True)
+        bootstrap(app, test_users=app.config["SEED_TEST_USERS"])
     except Exception as exc:  # noqa: BLE001 - a API sobe mesmo assim; o erro explica o que fazer
         print(f"\n⚠ Não foi possível preparar o banco automaticamente: {exc}")
         print("  Confira MYSQL_USER/MYSQL_PASSWORD (ou DATABASE_URL) no .env e se o MySQL está ligado.\n")

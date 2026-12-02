@@ -11,10 +11,10 @@ from app.models.paciente import (
     Paciente,
     Prontuario,
 )
-from app.models.usuario import RecuperacaoSenha, TokenRevogado, Usuario
+from app.models.usuario import ConviteAtivacao, RecuperacaoSenha, TokenRevogado, Usuario
 
 __all__ = [
-    "Alergia", "Aprovacao", "Atendimento", "CondicaoMedica", "CondicaoOdontologica",
+    "Alergia", "Aprovacao", "Atendimento", "CondicaoMedica", "CondicaoOdontologica", "ConviteAtivacao",
     "DecisaoAprovacao", "Especialidade", "FaceDente", "Ficha", "FichaSemiologia",
     "HistoricoStatusFicha", "MedicamentoPaciente", "Odontograma", "OdontogramaRegistro",
     "Paciente", "PacienteCondicaoMedica", "PerfilUsuario", "Prontuario",

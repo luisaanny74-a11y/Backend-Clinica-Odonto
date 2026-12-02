@@ -3,15 +3,16 @@ from __future__ import annotations
 from app import database
 from app.errors import BadRequestError, ConflictError, NotFoundError
 from app.models import PerfilUsuario, Usuario
-from app.repositories.usuarios import UsuarioRepository
+from app.repositories.usuarios import ConviteAtivacaoRepository, UsuarioRepository
 from app.schemas.usuario import UsuarioCreate, UsuarioListQuery, UsuarioUpdate
 from app.security.passwords import hash_password
 from app.services._utils import apply_changes, ensure_not_null
 
 
 class UsuarioService:
-    def __init__(self, usuarios=None):
+    def __init__(self, usuarios=None, convites=None):
         self.usuarios = usuarios or UsuarioRepository()
+        self.convites = convites or ConviteAtivacaoRepository()
 
     def _get(self, usuario_id: int) -> Usuario:
         usuario = self.usuarios.get(usuario_id)
@@ -81,6 +82,8 @@ class UsuarioService:
                 raise BadRequestError("Você não pode inativar a própria conta.")
             self._ensure_not_last_admin(usuario)
         usuario.ativo = ativo
+        # A decisão da Coordenação prevalece: um convite pendente não pode reativar a conta depois.
+        self.convites.invalidate_all(usuario.id)
         database.commit()
         return usuario
 

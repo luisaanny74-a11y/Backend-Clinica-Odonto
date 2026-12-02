@@ -71,6 +71,22 @@ class BaseConfig:
     PASSWORD_RESET_CODE_MINUTES = _int("PASSWORD_RESET_CODE_MINUTES", 15)
     PASSWORD_RESET_MAX_ATTEMPTS = _int("PASSWORD_RESET_MAX_ATTEMPTS", 5)
 
+    # --- Convite de ativação (onboarding pela Coordenação) ---
+    ACTIVATION_INVITE_HOURS = _int("ACTIVATION_INVITE_HOURS", 72)
+    # Endereço público do app Flutter Web; o link do convite aponta para ele.
+    FRONTEND_BASE_URL = _env("FRONTEND_BASE_URL", "http://localhost:3000")
+
+    # --- E-mail institucional (Ser Educacional / UNINASSAU) ---
+    # Domínios aceitos (e seus subdomínios) na recuperação de senha e nos convites.
+    INSTITUTIONAL_EMAIL_DOMAINS = tuple(
+        d.strip().lower().lstrip("@")
+        for d in _env(
+            "INSTITUTIONAL_EMAIL_DOMAINS",
+            "sempreuninassau.com.br,uninassau.edu.br,uninassau.com.br,sereducacional.com",
+        ).split(",")
+        if d.strip()
+    )
+
     # --- E-mail ---
     MAIL_PROVIDER = _env("MAIL_PROVIDER", "console")
     MAIL_FROM = _env("MAIL_FROM", "Odonto UNINASSAU <onboarding@resend.dev>")

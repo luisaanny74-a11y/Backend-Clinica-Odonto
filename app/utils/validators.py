@@ -27,3 +27,15 @@ def is_valid_cpf(cpf: str) -> bool:
 
 def is_valid_tooth(number: int) -> bool:
     return number in VALID_TEETH
+
+
+def is_institutional_email(email: str, domains: tuple[str, ...] | list[str]) -> bool:
+    """True se o e-mail pertence a um dos domínios institucionais (ou a um subdomínio deles).
+
+    Ex.: com `sempreuninassau.com.br`, aceita `123456@sempreuninassau.com.br` e
+    `ana@aluno.sempreuninassau.com.br`, mas recusa `x@sempreuninassau.com.br.evil.com`.
+    """
+    _, _, domain = (email or "").strip().lower().rpartition("@")
+    if not domain:
+        return False
+    return any(domain == d or domain.endswith(f".{d}") for d in domains)

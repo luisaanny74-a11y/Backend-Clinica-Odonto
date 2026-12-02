@@ -129,14 +129,9 @@ def test_describe_db_error_traduz_codigos_do_mysql():
     assert "bootstrap" not in describe_db_error(exc, verbose=False)
 
 
-def test_contas_de_teste_do_enunciado():
+def test_unica_conta_de_teste_e_a_da_coordenadora():
     contas = {u[1]: (u[2], u[4].value) for u in seeds.TEST_USERS}
-    assert contas == {
-        "aluno@uninassau.edu.br": ("aluno123", "ALUNO"),
-        "professor@uninassau.edu.br": ("professor123", "PROFESSOR"),
-        "recepcao@uninassau.edu.br": ("recepcao123", "RECEPCAO"),
-        "coordenadora@uninassau.edu.br": ("admin123", "ADMIN"),
-    }
+    assert contas == {"coordenadora@uninassau.edu.br": ("admin123", "ADMIN")}
 
 
 def test_bootstrap_cria_contas_que_conseguem_logar(app, client):

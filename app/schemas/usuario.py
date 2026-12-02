@@ -5,7 +5,7 @@ from datetime import datetime
 from pydantic import Field
 
 from app.models.enums import PerfilUsuario
-from app.schemas.common import Email, InputSchema, OptStr, OutputSchema, Senha
+from app.schemas.common import Email, EmailInstitucional, InputSchema, OptStr, OutputSchema, Senha
 
 
 class UsuarioOut(OutputSchema):
@@ -26,6 +26,15 @@ class UsuarioCreate(InputSchema):
     nome: str = Field(min_length=2, max_length=150)
     email: Email
     senha: Senha
+    matricula: OptStr = Field(default=None, max_length=30)
+    perfil: PerfilUsuario
+
+
+class UsuarioConviteCreate(InputSchema):
+    """Cadastro pela Coordenação: o usuário recebe um link para ativar a conta e definir a senha."""
+
+    nome: str = Field(min_length=2, max_length=150)
+    email: EmailInstitucional
     matricula: OptStr = Field(default=None, max_length=30)
     perfil: PerfilUsuario
 
