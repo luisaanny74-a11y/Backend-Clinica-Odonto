@@ -92,6 +92,8 @@ class BaseConfig:
     MAIL_FROM = _env("MAIL_FROM", "Odonto UNINASSAU <onboarding@resend.dev>")
     MAIL_TIMEOUT_SECONDS = _int("MAIL_TIMEOUT_SECONDS", 10)
     RESEND_API_KEY = _env("RESEND_API_KEY")
+    MAILJET_API_KEY = _env("MAILJET_API_KEY")
+    MAILJET_SECRET_KEY = _env("MAILJET_SECRET_KEY")
     SMTP_HOST = _env("SMTP_HOST")
     SMTP_PORT = _int("SMTP_PORT", 587)
     SMTP_USER = _env("SMTP_USER")

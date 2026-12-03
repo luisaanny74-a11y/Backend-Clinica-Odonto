@@ -3,6 +3,7 @@
 Provedores (`MAIL_PROVIDER`):
   console  - apenas registra no log (desenvolvimento / testes)
   resend   - API HTTP do Resend (https://resend.com)  <- "serviço disponibilizado por uma API"
+  mailjet  - API HTTP do Mailjet (https://www.mailjet.com), plano gratuito sem domínio próprio
   smtp     - qualquer servidor SMTP (587 = STARTTLS, 465 = SSL)
 
 Para adicionar outro provedor (SendGrid, Brevo...) implemente `Mailer.send`
@@ -79,6 +80,46 @@ class ResendMailer(Mailer):
             raise MailError(f"Resend respondeu {response.status_code}: {response.text[:200]}")
 
 
+class MailjetMailer(Mailer):
+    """Envio pela API v3.1 do Mailjet (HTTPS, funciona em hospedagens que bloqueiam SMTP).
+
+    O remetente (`MAIL_FROM`) precisa estar verificado na conta do Mailjet.
+    """
+
+    API_URL = "https://api.mailjet.com/v3.1/send"
+
+    def send(self, message: MailMessage) -> None:
+        api_key = self.config.get("MAILJET_API_KEY")
+        secret_key = self.config.get("MAILJET_SECRET_KEY")
+        if not api_key or not secret_key:
+            raise MailError("MAILJET_API_KEY e MAILJET_SECRET_KEY precisam estar configuradas.")
+        sender_name, sender_email = parseaddr(self.config["MAIL_FROM"])
+        if not sender_email:
+            raise MailError("MAIL_FROM inválido.")
+        sender = {"Email": sender_email}
+        if sender_name:
+            sender["Name"] = sender_name
+        item = {
+            "From": sender,
+            "To": [{"Email": message.to}],
+            "Subject": message.subject,
+            "TextPart": message.text,
+        }
+        if message.html:
+            item["HTMLPart"] = message.html
+        try:
+            response = requests.post(
+                self.API_URL,
+                json={"Messages": [item]},
+                auth=(api_key, secret_key),
+                timeout=self.config["MAIL_TIMEOUT_SECONDS"],
+            )
+        except requests.RequestException as exc:
+            raise MailError(f"Falha de rede ao chamar o Mailjet: {exc}") from exc
+        if response.status_code >= 300:
+            raise MailError(f"Mailjet respondeu {response.status_code}: {response.text[:200]}")
+
+
 class SmtpMailer(Mailer):
     def send(self, message: MailMessage) -> None:
         host = self.config.get("SMTP_HOST")
@@ -108,6 +149,7 @@ class SmtpMailer(Mailer):
 _PROVIDERS: dict[str, type[Mailer]] = {
     "console": ConsoleMailer,
     "resend": ResendMailer,
+    "mailjet": MailjetMailer,
     "smtp": SmtpMailer,
 }
 

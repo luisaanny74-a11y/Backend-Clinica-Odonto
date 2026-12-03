@@ -28,7 +28,7 @@ app/
 ├── repositories/   # Acesso ao banco (SQLAlchemy): só consultam e preparam mudanças.
 ├── models/         # Tabelas e enums.
 ├── security/       # JWT, senhas (bcrypt) e permissões por perfil.
-├── integrations/   # E-mail (console / SMTP / Resend) e os textos dos e-mails.
+├── integrations/   # E-mail (console / SMTP / Resend / Mailjet) e os textos dos e-mails.
 ├── config.py       # Variáveis do .env por ambiente: development, production, testing.
 └── bootstrap.py    # Prepara o banco: cria, migra e carrega dados iniciais.
 migrations/         # Alembic: histórico versionado do banco (0001 … 0004).
@@ -92,6 +92,7 @@ Usam SQLite em memória. Para testar em MySQL, defina `TEST_DATABASE_URL` (o sch
 | `console` | Imprime o e-mail (e o link do convite) no terminal da API. |
 | `smtp` | Qualquer servidor SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS`). |
 | `resend` | API HTTPS do Resend (`RESEND_API_KEY`). |
+| `mailjet` | API HTTPS do Mailjet (`MAILJET_API_KEY`, `MAILJET_SECRET_KEY`); o plano gratuito aceita verificar só um e-mail remetente, sem domínio próprio. |
 
 ### Testar offline com Mailpit
 
