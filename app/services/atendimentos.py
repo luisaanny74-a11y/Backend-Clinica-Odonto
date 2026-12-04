@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app import database
 from app.errors import BadRequestError, ConflictError, NotFoundError
-from app.models import Atendimento, PerfilUsuario, SinaisVitais, Usuario
+from app.models import Atendimento, PerfilUsuario, SinaisVitais, StatusFicha, Usuario
 from app.repositories.atendimentos import AtendimentoRepository, EspecialidadeRepository, SinaisVitaisRepository
 from app.repositories.pacientes import ProntuarioRepository
 from app.schemas.atendimento import (
@@ -45,15 +45,18 @@ class AtendimentoService:
     def list_mine(self, aluno: Usuario, query: MeusAtendimentosQuery) -> list[Atendimento]:
         return self.atendimentos.list(aluno_id=aluno.id, status_ficha=query.status)
 
-    def list(self, query: AtendimentosQuery) -> list[Atendimento]:
-        return self.atendimentos.list(
+    def list(self, user: Usuario, query: AtendimentosQuery) -> list[Atendimento]:
+        if user.perfil == PerfilUsuario.PROFESSOR and query.status == StatusFicha.RASCUNHO:
+            return []
+        atendimentos = self.atendimentos.list(
             aluno_id=query.aluno_id, prontuario_id=query.prontuario_id, status_ficha=query.status
         )
+        return access.visible_atendimentos(user, atendimentos)
 
     def get(self, user: Usuario, atendimento_id: int) -> Atendimento:
         atendimento = access.get_atendimento(atendimento_id)
         access.ensure_can_view(user, atendimento)
-        return atendimento
+        return access.visible_atendimentos(user, [atendimento])[0]
 
     def update(self, aluno: Usuario, atendimento_id: int, data: AtendimentoUpdate) -> Atendimento:
         atendimento = access.get_atendimento_owned(aluno, atendimento_id)

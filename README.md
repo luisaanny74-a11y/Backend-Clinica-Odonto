@@ -120,7 +120,7 @@ A caixa de entrada fica em http://localhost:8025. Offline não há entrega real 
 - **Convite:** `POST /api/v1/usuarios/convites` (Coordenação) cria o usuário *inativo* e envia o link `FRONTEND_BASE_URL/?convite=<token>` (válido por `ACTIVATION_INVITE_HOURS`, uso único). Se o e-mail falhar, o cadastro não é criado.
 - **Ativação:** `POST /api/v1/auth/ativar-conta` (`token`, `email`, `senha`).
 - **Recuperação de senha:** `POST /api/v1/auth/recuperar-senha` e `/auth/redefinir-senha`.
-- **Dashboard:** `GET /api/v1/dashboard/coordenacao`.
+- **Dashboard:** `GET /api/v1/dashboard/coordenacao` (opcional: `?desde=2026-12-01T03:00:00Z`).
 
 ## Publicar online (teste real)
 

@@ -1,8 +1,24 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-from app.schemas.common import OutputSchema
+from pydantic import field_validator, model_serializer
+
+from app.schemas.common import InputSchema, OutputSchema
+
+
+class DashboardQuery(InputSchema):
+    """`desde` (opcional): conta só o que aconteceu a partir desta data/hora."""
+
+    desde: datetime | None = None
+
+    @field_validator("desde")
+    @classmethod
+    def _to_utc(cls, value: datetime | None) -> datetime | None:
+        # as colunas guardam UTC sem fuso
+        if value is None or value.tzinfo is None:
+            return value
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class FichasPorStatusOut(OutputSchema):
@@ -35,3 +51,12 @@ class DesempenhoProfessorOut(OutputSchema):
 class DashboardCoordenacaoOut(OutputSchema):
     alunos: list[DesempenhoAlunoOut]
     professores: list[DesempenhoProfessorOut]
+    desde: datetime | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_period(self, handler):
+        # confirma o período ao cliente; sem filtro, a resposta é a de sempre
+        data = handler(self)
+        if data.get("desde") is None:
+            data.pop("desde", None)
+        return data

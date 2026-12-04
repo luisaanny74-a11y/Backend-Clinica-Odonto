@@ -1,10 +1,12 @@
 """Domínio institucional, convite/ativação de contas e dashboard da Coordenação."""
 import re
+from datetime import datetime
 
 import pytest
 
+from app.extensions import db
 from app.integrations.mail import ConsoleMailer
-from app.models import PerfilUsuario
+from app.models import Atendimento, Ficha, PerfilUsuario
 from app.utils.validators import is_institutional_email
 
 A = "/api/v1/auth"
@@ -188,3 +190,36 @@ def test_dashboard_lista_apenas_usuarios_ativos_inclusive_sem_atividade(client, 
     r = client.get(DASH, headers=admin[1]).json
     assert [x["id"] for x in r["alunos"]] == [ativo.id]
     assert r["alunos"][0]["atendimentos_total"] == 0 and r["professores"] == []
+
+
+def test_dashboard_filtra_por_periodo(app, client, admin, aluno, professor, paciente, especialidade_id):
+    ha, hp, h = aluno[1], professor[1], admin[1]
+    corpo = {"prontuario_id": paciente["prontuario_id"], "especialidade_id": especialidade_id}
+    ids = []
+    for _ in range(2):
+        aid = client.post("/api/v1/atendimentos", json=corpo, headers=ha).json["id"]
+        fid = client.post(f"/api/v1/atendimentos/{aid}/fichas/semiologia", headers=ha).json["id"]
+        client.patch(f"/api/v1/fichas/{fid}/submeter", headers=ha)
+        client.post(f"/api/v1/fichas/{fid}/aprovacoes", json={"decisao": "APROVADA"}, headers=hp)
+        ids.append((aid, fid))
+    with app.app_context():
+        antigo = datetime(2020, 1, 1)
+        db.session.get(Atendimento, ids[0][0]).iniciado_em = antigo
+        ficha = db.session.get(Ficha, ids[0][1])
+        ficha.criada_em = antigo
+        ficha.aprovacoes[0].criado_em = antigo
+        db.session.commit()
+
+    def numeros(url):
+        r = client.get(url, headers=h).json
+        a = next(x for x in r["alunos"] if x["id"] == aluno[0].id)
+        p = next(x for x in r["professores"] if x["id"] == professor[0].id)
+        return a["atendimentos_total"], a["fichas"]["aprovada"], p["avaliacoes_total"]
+
+    assert numeros(DASH) == (2, 2, 2)
+    assert "desde" not in client.get(DASH, headers=h).json  # sem filtro, a resposta é a de sempre
+    assert numeros(f"{DASH}?desde=2025-01-01T03:00:00Z") == (1, 1, 1)
+    assert client.get(f"{DASH}?desde=2025-01-01T00:00:00-03:00", headers=h).json["desde"] == "2025-01-01T03:00:00"
+    # o instante exato do início entra
+    assert numeros(f"{DASH}?desde=2020-01-01T00:00:00Z") == (2, 2, 2)
+    assert client.get(f"{DASH}?desde=ontem", headers=h).status_code == 422

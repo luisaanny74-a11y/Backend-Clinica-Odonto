@@ -2,15 +2,40 @@
 
 - Só o aluno responsável altera o atendimento e o que pertence a ele.
 - Professor e admin podem consultar; recepção não acessa dados clínicos.
+- Rascunho é só do aluno: o professor só recebe o que já foi enviado alguma vez.
 - Atendimento finalizado vira somente leitura (exceto o fluxo de revisão das fichas).
 """
 from __future__ import annotations
 
 from app.errors import BadRequestError, ForbiddenError, NotFoundError
-from app.models import Atendimento, PerfilUsuario, Usuario
+from app.models import Atendimento, Ficha, PerfilUsuario, StatusFicha, Usuario
 from app.repositories.atendimentos import AtendimentoRepository
 
 _atendimentos = AtendimentoRepository()
+
+
+class _SemRascunhos:
+    """O mesmo atendimento, como se as fichas em rascunho não existissem."""
+
+    def __init__(self, atendimento: Atendimento):
+        self._atendimento = atendimento
+        self.fichas = [f for f in atendimento.fichas if f.status != StatusFicha.RASCUNHO]
+
+    def __getattr__(self, name: str):
+        # ficha_id, status e observacao_correcao são recalculados só com as fichas visíveis
+        prop = getattr(Atendimento, name, None)
+        return prop.fget(self) if isinstance(prop, property) else getattr(self._atendimento, name)
+
+
+def ficha_visible(user: Usuario, ficha: Ficha) -> bool:
+    return user.perfil != PerfilUsuario.PROFESSOR or ficha.status != StatusFicha.RASCUNHO
+
+
+def visible_atendimentos(user: Usuario, atendimentos: list[Atendimento]) -> list:
+    """Para o professor, tira os atendimentos em rascunho ou sem ficha."""
+    if user.perfil != PerfilUsuario.PROFESSOR:
+        return atendimentos
+    return [item for item in map(_SemRascunhos, atendimentos) if item.fichas]
 
 
 def get_atendimento(atendimento_id: int) -> Atendimento:
@@ -40,8 +65,10 @@ def get_atendimento_owned(user: Usuario, atendimento_id: int, *, editable: bool 
 
 
 def ensure_can_view(user: Usuario, atendimento: Atendimento) -> None:
-    """Aluno vê apenas os próprios atendimentos; professor/admin veem todos."""
+    """Aluno vê só os próprios atendimentos; professor, só os já enviados; admin vê todos."""
     if user.perfil == PerfilUsuario.ALUNO and atendimento.aluno_id != user.id:
         raise ForbiddenError("Você só pode consultar os seus próprios atendimentos.")
     if user.perfil == PerfilUsuario.RECEPCAO:
         raise ForbiddenError()
+    if not visible_atendimentos(user, [atendimento]):
+        raise NotFoundError("Atendimento não encontrado.")

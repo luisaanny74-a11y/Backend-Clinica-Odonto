@@ -15,7 +15,7 @@ service = OdontogramaService()
 @responds(OdontogramaOut)
 def obter(prontuario_id: int):
     """Odontograma do prontuário com todas as marcações (vazio se ainda não houver)."""
-    return service.get_by_prontuario(prontuario_id)
+    return service.get_by_prontuario(current_user(), prontuario_id)
 
 
 @bp.get("/atendimentos/<int:atendimento_id>/odontograma/registros")

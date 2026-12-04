@@ -1,6 +1,8 @@
 """Dashboard da Coordenação: atuação de cada Aluno e de cada Professor nas consultas."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from app.models import Usuario
 from app.repositories.dashboard import DashboardRepository
 
@@ -9,11 +11,11 @@ class DashboardService:
     def __init__(self, repository=None):
         self.repository = repository or DashboardRepository()
 
-    def coordenacao(self) -> dict:
+    def coordenacao(self, desde: datetime | None = None) -> dict:
         repo = self.repository
-        atendimentos = repo.atendimentos_por_aluno()
-        fichas = repo.fichas_por_aluno_e_status()
-        avaliacoes = repo.avaliacoes_por_professor()
+        atendimentos = repo.atendimentos_por_aluno(desde)
+        fichas = repo.fichas_por_aluno_e_status(desde)
+        avaliacoes = repo.avaliacoes_por_professor(desde)
         return {
             "alunos": [
                 self._aluno(aluno, atendimentos.get(aluno.id, {}), fichas.get(aluno.id, {}))
@@ -23,6 +25,7 @@ class DashboardService:
                 self._professor(professor, avaliacoes.get(professor.id, {}))
                 for professor in repo.professores()
             ],
+            "desde": desde,
         }
 
     @staticmethod

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from flask import current_app
 
 from app import database
 from app.errors import ConflictError, NotFoundError
-from app.models import Paciente, Prontuario
+from app.models import Paciente, PerfilUsuario, Prontuario, Usuario
 from app.repositories.pacientes import PacienteRepository, ProntuarioRepository
 from app.schemas.paciente import PacienteCreate, PacienteListQuery, PacienteUpdate
+from app.services import access
 from app.services._utils import apply_changes, field_error
 from app.utils.validators import is_valid_cpf, only_digits
 
@@ -78,8 +81,19 @@ class PacienteService:
         database.commit("O paciente possui registros vinculados e não pode ser excluído.")
 
     # --- Visão clínica agregada -------------------------------------------------
-    def get_prontuario(self, paciente_id: int) -> Prontuario:
+    def get_prontuario(self, user: Usuario, paciente_id: int) -> Prontuario | SimpleNamespace:
         prontuario = self.prontuarios.get_by_paciente(paciente_id)
         if prontuario is None:
             raise NotFoundError("Prontuário não encontrado.")
+        if user.perfil == PerfilUsuario.PROFESSOR:  # sem mexer no objeto do banco
+            return SimpleNamespace(
+                id=prontuario.id,
+                paciente_id=prontuario.paciente_id,
+                criado_em=prontuario.criado_em,
+                paciente=prontuario.paciente,
+                condicoes_medicas=prontuario.condicoes_medicas,
+                alergias=prontuario.alergias,
+                medicamentos=prontuario.medicamentos,
+                atendimentos=access.visible_atendimentos(user, prontuario.atendimentos),
+            )
         return prontuario

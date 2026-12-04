@@ -34,7 +34,7 @@ def criar_semiologia(atendimento_id: int):
 @responds(FichaOut, many=True)
 def listar(query: FichasQuery):
     """Lista fichas para revisão (?status=AGUARDANDO_APROVACAO). PROFESSOR."""
-    return service.list(query)
+    return service.list(current_user(), query)
 
 
 @bp.get("/fichas/<int:ficha_id>")

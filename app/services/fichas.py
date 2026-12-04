@@ -44,6 +44,8 @@ class FichaService:
 
     @staticmethod
     def _ensure_can_view(user: Usuario, ficha: Ficha) -> None:
+        if not access.ficha_visible(user, ficha):
+            raise NotFoundError("Ficha não encontrada.")
         if user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.ADMIN):
             return
         if user.perfil == PerfilUsuario.ALUNO and (
@@ -70,8 +72,9 @@ class FichaService:
         self._ensure_can_view(user, ficha)
         return ficha
 
-    def list(self, query: FichasQuery) -> list[Ficha]:
-        return self.fichas.list(status=query.status)
+    def list(self, user: Usuario, query: FichasQuery) -> list[Ficha]:
+        fichas = self.fichas.list(status=query.status)
+        return [ficha for ficha in fichas if access.ficha_visible(user, ficha)]
 
     def list_aprovacoes(self, user: Usuario, ficha_id: int) -> list[Aprovacao]:
         ficha = self.get(user, ficha_id)
@@ -139,7 +142,7 @@ class FichaService:
 
     # --- revisão pelo professor -------------------------------------------------------------------
     def decide(self, professor: Usuario, ficha_id: int, data: AprovacaoCreate) -> StatusFicha:
-        ficha = self._get(ficha_id)
+        ficha = self.get(professor, ficha_id)
         if ficha.status != StatusFicha.AGUARDANDO_APROVACAO:
             raise BadRequestError("Esta ficha não está aguardando revisão.")
 

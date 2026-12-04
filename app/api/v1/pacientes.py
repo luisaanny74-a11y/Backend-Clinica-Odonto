@@ -22,7 +22,7 @@ from app.schemas.paciente import (
     ProntuarioOut,
 )
 from app.security import permissions
-from app.security.auth import auth_required
+from app.security.auth import auth_required, current_user
 from app.services.clinico import AlergiaService, CondicaoPacienteService, MedicamentoService
 from app.services.pacientes import PacienteService
 
@@ -82,7 +82,7 @@ def excluir(paciente_id: int):
 @responds(ProntuarioOut)
 def prontuario(paciente_id: int):
     """Visão clínica agregada do paciente (a recepção não acessa)."""
-    return pacientes.get_prontuario(paciente_id)
+    return pacientes.get_prontuario(current_user(), paciente_id)
 
 
 # --- Alergias ------------------------------------------------------------------------

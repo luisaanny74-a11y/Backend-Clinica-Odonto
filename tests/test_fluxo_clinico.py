@@ -42,7 +42,8 @@ def test_meus_atendimentos_e_visibilidade(client, api, aluno, atendimento, ficha
     outro = api.headers(api.user(__import__("app.models", fromlist=["PerfilUsuario"]).PerfilUsuario.ALUNO))
     assert client.get(f"{A}/meus", headers=outro).json == []
     assert client.get(f"{A}/{atendimento['id']}", headers=outro).status_code == 403
-    assert client.get(f"{A}/{atendimento['id']}", headers=professor[1]).status_code == 200
+    # rascunho é só do aluno
+    assert client.get(f"{A}/{atendimento['id']}", headers=professor[1]).status_code == 404
     assert client.get(f"{A}/{atendimento['id']}", headers=recepcao[1]).status_code == 403
     assert client.get(A, headers=professor[1]).status_code == 200 and client.get(A, headers=h).status_code == 403
 
@@ -68,18 +69,19 @@ def test_ciclo_completo_da_ficha(client, aluno, professor, ficha):
     # patch parcial preserva o que já existia
     r = client.patch(f"{F}/{fid}", json={"diagnostico": "Pulpite"}, headers=h)
     assert r.json["semiologia"]["queixa_principal"] == "Dor no 36" and r.json["semiologia"]["diagnostico"] == "Pulpite"
-    revisao = client.get(f"{F}/{fid}", headers=hp).json["semiologia"]
-    assert revisao["medicamentos_alergias"] == "Dipirona; alergia a látex."
-    assert revisao["habitos_historia_odontologica"] == "Escova duas vezes ao dia."
+    assert client.get(f"{F}/{fid}", headers=hp).status_code == 404
     assert client.patch(f"{F}/{fid}", json={"especialidade_encaminhamento_id": 9999}, headers=h).status_code == 422
 
     # professor ainda não vê pendências
     assert client.get(f"{F}?status=AGUARDANDO_APROVACAO", headers=hp).json == []
-    # decisão antes do envio é inválida
-    assert client.post(f"{F}/{fid}/aprovacoes", json={"decisao": "APROVADA"}, headers=hp).status_code == 400
+    # antes do envio, a ficha não existe para o professor
+    assert client.post(f"{F}/{fid}/aprovacoes", json={"decisao": "APROVADA"}, headers=hp).status_code == 404
 
     r = client.patch(f"{F}/{fid}/submeter", headers=h)
     assert r.status_code == 200 and r.json == {"id": fid, "status": "AGUARDANDO_APROVACAO"}
+    revisao = client.get(f"{F}/{fid}", headers=hp).json["semiologia"]
+    assert revisao["medicamentos_alergias"] == "Dipirona; alergia a látex."
+    assert revisao["habitos_historia_odontologica"] == "Escova duas vezes ao dia."
     # bloqueada para edição e para novo envio
     assert client.patch(f"{F}/{fid}", json={"diagnostico": "x"}, headers=h).status_code == 400
     assert client.patch(f"{F}/{fid}/submeter", headers=h).status_code == 400
@@ -159,7 +161,7 @@ def test_sinais_vitais_crud_e_validacoes(client, aluno, professor, atendimento):
     assert client.post(f"{A}/{aid}/sinais-vitais", json={"pressao_sistolica": 70, "pressao_diastolica": 90}, headers=h).status_code == 422
     assert client.put(f"{A}/{aid}/sinais-vitais/{sid}", json={"pressao_diastolica": 150}, headers=h).status_code == 422
     assert client.put(f"{A}/{aid}/sinais-vitais/{sid}", json={"pulso": 80}, headers=h).json["pulso"] == 80
-    assert len(client.get(f"{A}/{aid}/sinais-vitais", headers=professor[1]).json) == 1
+    assert len(client.get(f"{A}/{aid}/sinais-vitais", headers=h).json) == 1
     assert client.post(f"{A}/{aid}/sinais-vitais", json={"pulso": 70}, headers=professor[1]).status_code == 403
     assert client.delete(f"{A}/{aid}/sinais-vitais/{sid}", headers=h).status_code == 204
     assert client.get(f"{A}/{aid}/sinais-vitais/{sid}", headers=h).status_code == 404
@@ -184,8 +186,8 @@ def test_odontograma(client, aluno, professor, atendimento, paciente):
 
     r = client.put(f"{A}/{aid}/odontograma/registros/{rid}", json={"face": "MESIAL"}, headers=h)
     assert r.status_code == 200 and r.json["face"] == "MESIAL" and r.json["numero_dente"] == 36
-    odo = client.get(f"/api/v1/prontuarios/{pr}/odontograma", headers=professor[1]).json
+    odo = client.get(f"/api/v1/prontuarios/{pr}/odontograma", headers=h).json
     assert odo["id"] and len(odo["registros"]) == 1
-    assert len(client.get(f"{A}/{aid}/odontograma/registros", headers=professor[1]).json) == 1
+    assert len(client.get(f"{A}/{aid}/odontograma/registros", headers=h).json) == 1
     assert client.delete(f"{A}/{aid}/odontograma/registros/{rid}", headers=h).status_code == 204
     assert client.get(f"{A}/{aid}/odontograma/registros", headers=h).json == []

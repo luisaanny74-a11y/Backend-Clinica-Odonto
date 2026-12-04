@@ -33,8 +33,8 @@ def criar(body: AtendimentoCreate):
 @validate(query=AtendimentosQuery)
 @responds(AtendimentoOut, many=True)
 def listar(query: AtendimentosQuery):
-    """Lista atendimentos (filtros: status da ficha, prontuario_id, aluno_id). PROFESSOR/ADMIN."""
-    return atendimentos.list(query)
+    """Lista atendimentos (filtros: status da ficha, prontuario_id, aluno_id). PROFESSOR (sem rascunhos)/ADMIN."""
+    return atendimentos.list(current_user(), query)
 
 
 @bp.get("/meus")

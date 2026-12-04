@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.extensions import db
-from app.models import CondicaoOdontologica, Odontograma, OdontogramaRegistro
+from app.models import Atendimento, CondicaoOdontologica, Ficha, Odontograma, OdontogramaRegistro, StatusFicha
 from app.repositories.base import BaseRepository
 
 
@@ -25,6 +25,16 @@ class RegistroOdontogramaRepository(BaseRepository[OdontogramaRegistro]):
                 select(OdontogramaRegistro)
                 .where(OdontogramaRegistro.atendimento_id == atendimento_id)
                 .order_by(OdontogramaRegistro.id)
+            )
+        )
+
+    def atendimentos_enviados(self, prontuario_id: int) -> set[int]:
+        """Atendimentos do prontuário com alguma ficha que já saiu do rascunho."""
+        return set(
+            db.session.scalars(
+                select(Ficha.atendimento_id)
+                .join(Atendimento, Atendimento.id == Ficha.atendimento_id)
+                .where(Atendimento.prontuario_id == prontuario_id, Ficha.status != StatusFicha.RASCUNHO)
             )
         )
 

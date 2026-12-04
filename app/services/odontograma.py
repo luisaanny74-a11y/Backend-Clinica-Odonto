@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app import database
 from app.errors import BadRequestError, NotFoundError
-from app.models import Odontograma, OdontogramaRegistro, Usuario
+from app.models import Odontograma, OdontogramaRegistro, PerfilUsuario, Usuario
 from app.repositories.odontograma import (
     CondicaoOdontologicaRepository,
     OdontogramaRepository,
@@ -37,12 +37,20 @@ class OdontogramaService:
         return registro
 
     # --- consulta ---------------------------------------------------------------------
-    def get_by_prontuario(self, prontuario_id: int) -> Odontograma | dict:
+    def get_by_prontuario(self, user: Usuario, prontuario_id: int) -> Odontograma | dict:
         if self.prontuarios.get(prontuario_id) is None:
             raise NotFoundError("Prontuário não encontrado.")
         odontograma = self.odontogramas.get_by_prontuario(prontuario_id)
         if odontograma is None:  # ainda sem marcações: estrutura vazia, não erro
             return {"id": None, "prontuario_id": prontuario_id, "criado_em": None, "registros": []}
+        if user.perfil == PerfilUsuario.PROFESSOR:  # sem as marcações de rascunhos
+            enviados = self.registros.atendimentos_enviados(prontuario_id)
+            return {
+                "id": odontograma.id,
+                "prontuario_id": odontograma.prontuario_id,
+                "criado_em": odontograma.criado_em,
+                "registros": [r for r in odontograma.registros if r.atendimento_id in enviados],
+            }
         return odontograma
 
     def list_registros(self, user: Usuario, atendimento_id: int) -> list[OdontogramaRegistro]:
