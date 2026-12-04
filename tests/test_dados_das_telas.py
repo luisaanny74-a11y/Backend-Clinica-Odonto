@@ -1,5 +1,10 @@
 """Campos que as telas precisam para mostrar dados reais (nomes, histórico, busca)."""
+from datetime import datetime
+
 import pytest
+
+from app.extensions import db
+from app.models import Ficha
 
 A = "/api/v1/atendimentos"
 F = "/api/v1/fichas"
@@ -37,6 +42,47 @@ def test_aprovacoes_e_historico_trazem_o_nome_de_quem_agiu(client, professor, fi
     historico = client.get(f"{F}/{ficha_aprovada['id']}/historico", headers=hp).json
     assert [h["status_novo"] for h in historico] == ["RASCUNHO", "AGUARDANDO_APROVACAO", "APROVADA"]
     assert all(h["usuario_nome"] for h in historico)
+
+
+def test_historico_e_decisoes_seguem_a_data_e_desempatam_pelo_id(
+    app, client, aluno, professor, paciente, especialidade_id
+):
+    ha, hp = aluno[1], professor[1]
+    atendimento = client.post(
+        A, json={"prontuario_id": paciente["prontuario_id"], "especialidade_id": especialidade_id}, headers=ha
+    ).json
+    fid = client.post(f"{A}/{atendimento['id']}/fichas/semiologia", headers=ha).json["id"]
+    for obs in ("primeira", "segunda"):
+        client.patch(f"{F}/{fid}/submeter", headers=ha)
+        client.post(
+            f"{F}/{fid}/aprovacoes", json={"decisao": "CORRECAO_SOLICITADA", "observacao": obs}, headers=hp
+        )
+
+    def datar(datas_historico, datas_decisoes):
+        with app.app_context():
+            ficha = db.session.get(Ficha, fid)
+            for lista, datas in ((ficha.historico_status, datas_historico), (ficha.aprovacoes, datas_decisoes)):
+                for item, data in zip(sorted(lista, key=lambda x: x.id), datas, strict=True):
+                    item.criado_em = data
+            db.session.commit()
+
+    def ids(caminho):
+        return [x["id"] for x in client.get(f"{F}/{fid}/{caminho}", headers=hp).json]
+
+    # datas ao contrário do cadastro: vale a data
+    datar([datetime(2026, 1, 9 - i) for i in range(5)], [datetime(2026, 1, 9), datetime(2026, 1, 8)])
+    for caminho in ("historico", "aprovacoes"):
+        assert ids(caminho) == sorted(ids(caminho), reverse=True)
+    with app.app_context():
+        assert db.session.get(Ficha, fid).ultima_decisao.observacao == "primeira"
+
+    # datas iguais: vale a ordem de cadastro
+    igual = datetime(2026, 1, 1)
+    datar([igual] * 5, [igual] * 2)
+    for caminho in ("historico", "aprovacoes"):
+        assert ids(caminho) == sorted(ids(caminho))
+    with app.app_context():
+        assert db.session.get(Ficha, fid).ultima_decisao.observacao == "segunda"
 
 
 def test_atendimentos_e_prontuario_trazem_nomes(client, professor, paciente, ficha_aprovada):

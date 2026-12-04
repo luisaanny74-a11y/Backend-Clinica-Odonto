@@ -24,11 +24,11 @@ class Ficha(db.Model):
     semiologia = relationship(
         "FichaSemiologia", back_populates="ficha", uselist=False, cascade="all, delete-orphan"
     )
-    aprovacoes = relationship("Aprovacao", back_populates="ficha", order_by="Aprovacao.id")
+    aprovacoes = relationship("Aprovacao", back_populates="ficha", order_by="Aprovacao.criado_em, Aprovacao.id")
     historico_status = relationship(
         "HistoricoStatusFicha",
         back_populates="ficha",
-        order_by="HistoricoStatusFicha.id",
+        order_by="HistoricoStatusFicha.criado_em, HistoricoStatusFicha.id",
         cascade="all, delete-orphan",
     )
 

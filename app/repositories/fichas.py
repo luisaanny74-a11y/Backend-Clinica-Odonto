@@ -43,7 +43,11 @@ class FichaRepository(BaseRepository[Ficha]):
 
     def list_aprovacoes(self, ficha_id: int) -> list[Aprovacao]:
         return list(
-            db.session.scalars(select(Aprovacao).where(Aprovacao.ficha_id == ficha_id).order_by(Aprovacao.id))
+            db.session.scalars(
+                select(Aprovacao)
+                .where(Aprovacao.ficha_id == ficha_id)
+                .order_by(Aprovacao.criado_em, Aprovacao.id)
+            )
         )
 
     def list_historico(self, ficha_id: int) -> list[HistoricoStatusFicha]:
@@ -51,6 +55,6 @@ class FichaRepository(BaseRepository[Ficha]):
             db.session.scalars(
                 select(HistoricoStatusFicha)
                 .where(HistoricoStatusFicha.ficha_id == ficha_id)
-                .order_by(HistoricoStatusFicha.id)
+                .order_by(HistoricoStatusFicha.criado_em, HistoricoStatusFicha.id)
             )
         )
