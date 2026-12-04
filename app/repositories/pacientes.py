@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.models import (
     Alergia,
+    Aprovacao,
     Atendimento,
     CondicaoMedica,
     Ficha,
@@ -66,7 +67,8 @@ class ProntuarioRepository(BaseRepository[Prontuario]):
                 selectinload(Prontuario.atendimentos).selectinload(Atendimento.aluno),
                 selectinload(Prontuario.atendimentos)
                 .selectinload(Atendimento.fichas)
-                .selectinload(Ficha.aprovacoes),
+                .selectinload(Ficha.aprovacoes)
+                .selectinload(Aprovacao.professor),
             )
         )
 

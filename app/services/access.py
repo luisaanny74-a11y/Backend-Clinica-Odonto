@@ -27,12 +27,31 @@ class _SemRascunhos:
         return prop.fget(self) if isinstance(prop, property) else getattr(self._atendimento, name)
 
 
+class _DeOutroAluno:
+    """O atendimento de um colega: sem o retorno do professor, só quem aprovou."""
+
+    observacao_correcao = None
+
+    def __init__(self, atendimento: Atendimento):
+        self._atendimento = atendimento
+
+    @property
+    def ultima_decisao(self):
+        aprovada = self._atendimento.status == StatusFicha.APROVADA
+        return self._atendimento.ultima_decisao if aprovada else None
+
+    def __getattr__(self, name: str):
+        return getattr(self._atendimento, name)
+
+
 def ficha_visible(user: Usuario, ficha: Ficha) -> bool:
     return user.perfil != PerfilUsuario.PROFESSOR or ficha.status != StatusFicha.RASCUNHO
 
 
 def visible_atendimentos(user: Usuario, atendimentos: list[Atendimento]) -> list:
-    """Para o professor, tira os atendimentos em rascunho ou sem ficha."""
+    """Professor: sem rascunhos. Aluno: sem o retorno do professor aos colegas."""
+    if user.perfil == PerfilUsuario.ALUNO:
+        return [item if item.aluno_id == user.id else _DeOutroAluno(item) for item in atendimentos]
     if user.perfil != PerfilUsuario.PROFESSOR:
         return atendimentos
     return [item for item in map(_SemRascunhos, atendimentos) if item.fichas]

@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 
 from app.models.enums import StatusFicha
 from app.schemas.common import InputSchema, OutputSchema
+from app.schemas.ficha import UltimaDecisaoOut
 
 
 class AtendimentoCreate(InputSchema):
@@ -32,6 +33,7 @@ class AtendimentoOut(OutputSchema):
     status: StatusFicha | None = None
     especialidade_nome: str | None = None
     observacao_correcao: str | None = None
+    ultima_decisao: UltimaDecisaoOut | None = None
 
 
 class MeusAtendimentosQuery(InputSchema):

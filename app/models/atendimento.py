@@ -67,6 +67,11 @@ class Atendimento(db.Model):
         return None
 
     @property
+    def ultima_decisao(self):
+        ficha = self.ficha_atual
+        return ficha.ultima_decisao if ficha is not None else None
+
+    @property
     def aluno_nome(self) -> str | None:
         return self.aluno.nome if self.aluno is not None else None
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
@@ -37,6 +39,14 @@ class Ficha(db.Model):
     @property
     def aluno(self):
         return self.atendimento.aluno
+
+    @property
+    def ultima_decisao(self) -> Aprovacao | None:
+        """Decisão que deixou a ficha no status atual (vazia em rascunho e enquanto aguarda revisão)."""
+        for aprovacao in reversed(self.aprovacoes):
+            if aprovacao.decisao.value == self.status.value:
+                return aprovacao
+        return None
 
 
 class FichaSemiologia(db.Model):

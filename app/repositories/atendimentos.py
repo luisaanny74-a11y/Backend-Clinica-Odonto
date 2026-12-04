@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
-from app.models import Atendimento, Especialidade, Ficha, Prontuario, SinaisVitais, StatusFicha
+from app.models import Aprovacao, Atendimento, Especialidade, Ficha, Prontuario, SinaisVitais, StatusFicha
 from app.repositories.base import BaseRepository
 
 
@@ -33,7 +33,7 @@ class AtendimentoRepository(BaseRepository[Atendimento]):
                 selectinload(Atendimento.especialidade),
                 selectinload(Atendimento.aluno),
                 selectinload(Atendimento.prontuario).selectinload(Prontuario.paciente),
-                selectinload(Atendimento.fichas).selectinload(Ficha.aprovacoes),
+                selectinload(Atendimento.fichas).selectinload(Ficha.aprovacoes).selectinload(Aprovacao.professor),
             )
             .order_by(Atendimento.iniciado_em.desc(), Atendimento.id.desc())
         )

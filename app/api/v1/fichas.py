@@ -41,7 +41,7 @@ def listar(query: FichasQuery):
 @auth_required(*permissions.CLINICAL)
 @responds(FichaOut)
 def obter(ficha_id: int):
-    """Consulta a ficha (aluno: só as suas; professor/admin: todas)."""
+    """Consulta a ficha (aluno: as suas e as aprovadas; professor: as enviadas; admin: todas)."""
     return service.get(current_user(), ficha_id)
 
 
@@ -84,7 +84,7 @@ def registrar_decisao(ficha_id: int, body: AprovacaoCreate):
 @auth_required(*permissions.CLINICAL)
 @responds(AprovacaoOut, many=True)
 def listar_aprovacoes(ficha_id: int):
-    """Decisões do professor sobre a ficha (o aluno lê aqui a observação da correção)."""
+    """Decisões do professor sobre a ficha (aluno: só nas suas)."""
     return service.list_aprovacoes(current_user(), ficha_id)
 
 
@@ -92,5 +92,5 @@ def listar_aprovacoes(ficha_id: int):
 @auth_required(*permissions.CLINICAL)
 @responds(HistoricoStatusOut, many=True)
 def historico(ficha_id: int):
-    """Rastreabilidade das mudanças de status da ficha."""
+    """Rastreabilidade das mudanças de status da ficha (aluno: só nas suas)."""
     return service.list_historico(current_user(), ficha_id)

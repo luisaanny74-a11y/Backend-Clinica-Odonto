@@ -54,6 +54,11 @@ class FichaService:
             return
         raise ForbiddenError("Você não tem permissão para acessar esta ficha.")
 
+    @staticmethod
+    def _ensure_can_view_review(user: Usuario, ficha: Ficha) -> None:
+        if user.perfil == PerfilUsuario.ALUNO and ficha.atendimento.aluno_id != user.id:
+            raise ForbiddenError("Apenas o aluno responsável pode consultar as decisões desta ficha.")
+
     # --- criação / consulta ------------------------------------------------------------
     def create_semiologia(self, aluno: Usuario, atendimento_id: int) -> Ficha:
         atendimento = access.get_atendimento_owned(aluno, atendimento_id, message="Não autorizado a alterar este atendimento.")
@@ -78,10 +83,12 @@ class FichaService:
 
     def list_aprovacoes(self, user: Usuario, ficha_id: int) -> list[Aprovacao]:
         ficha = self.get(user, ficha_id)
+        self._ensure_can_view_review(user, ficha)
         return self.fichas.list_aprovacoes(ficha.id)
 
     def list_historico(self, user: Usuario, ficha_id: int):
         ficha = self.get(user, ficha_id)
+        self._ensure_can_view_review(user, ficha)
         return self.fichas.list_historico(ficha.id)
 
     # --- edição pelo aluno ------------------------------------------------------------------

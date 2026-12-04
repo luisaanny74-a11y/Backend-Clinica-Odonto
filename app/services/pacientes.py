@@ -85,7 +85,7 @@ class PacienteService:
         prontuario = self.prontuarios.get_by_paciente(paciente_id)
         if prontuario is None:
             raise NotFoundError("Prontuário não encontrado.")
-        if user.perfil == PerfilUsuario.PROFESSOR:  # sem mexer no objeto do banco
+        if user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.ALUNO):  # sem mexer no objeto do banco
             return SimpleNamespace(
                 id=prontuario.id,
                 paciente_id=prontuario.paciente_id,

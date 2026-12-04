@@ -17,6 +17,7 @@ class FichaRepository(BaseRepository[Ficha]):
             select(Ficha)
             .options(
                 selectinload(Ficha.semiologia),
+                selectinload(Ficha.aprovacoes).selectinload(Aprovacao.professor),
                 atendimento.selectinload(Atendimento.aluno),
                 atendimento.selectinload(Atendimento.prontuario).selectinload(Prontuario.paciente),
             )

@@ -54,6 +54,14 @@ class FichaAlunoOut(OutputSchema):
     matricula: str | None = None
 
 
+class UltimaDecisaoOut(OutputSchema):
+    """Quem aprovou ou pediu correção (só o nome do professor)."""
+
+    professor_nome: str | None = None
+    decisao: DecisaoAprovacao
+    criado_em: datetime
+
+
 class FichaOut(OutputSchema):
     id: int
     atendimento_id: int
@@ -66,6 +74,7 @@ class FichaOut(OutputSchema):
     semiologia: SemiologiaOut | None = None
     paciente: FichaPacienteOut
     aluno: FichaAlunoOut
+    ultima_decisao: UltimaDecisaoOut | None = None
 
 
 class FichaCreateOut(OutputSchema):

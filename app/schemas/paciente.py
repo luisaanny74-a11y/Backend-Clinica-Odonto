@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BeforeValidator, Field, field_validator
 from app.models.enums import StatusFicha, TipoAlergia
 from app.schemas.clinico import AlergiaOut, CondicaoPacienteOut, MedicamentoOut
 from app.schemas.common import InputSchema, OptStr, OutputSchema, empty_to_none
+from app.schemas.ficha import UltimaDecisaoOut
 from app.utils.time import utcnow
 from app.utils.validators import only_digits
 
@@ -118,6 +119,7 @@ class ProntuarioAtendimentoOut(OutputSchema):
     ficha_id: int | None = None
     status: StatusFicha | None = None
     observacao_correcao: str | None = None
+    ultima_decisao: UltimaDecisaoOut | None = None
 
 
 class ProntuarioOut(OutputSchema):
