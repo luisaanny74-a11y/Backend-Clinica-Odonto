@@ -88,17 +88,16 @@ def test_so_o_nome_do_professor_e_enviado(cena, aluno, professor):
     assert set(decisao) == {"professor_nome", "decisao", "criado_em"}
 
 
-def test_colega_nao_recebe_o_retorno_da_correcao(cena, aluno, professor, admin, colega):
+def test_colega_nao_recebe_o_retorno_da_correcao(client, cena, paciente, aluno, professor, admin, colega):
     cena.enviar()
     cena.decidir(CORRECAO, professor[1])
     for h in (aluno[1], professor[1], admin[1]):
         linha = cena.linha(h)
         assert linha["observacao_correcao"] == "Rever a HDA"
         assert linha["ultima_decisao"]["professor_nome"]
-    linha = cena.linha(colega)
-    assert linha["status"] == "CORRECAO_SOLICITADA"
-    assert linha["observacao_correcao"] is None
-    assert linha["ultima_decisao"] is None
+    # o colega não vê atendimentos que ainda não foram aprovados
+    url = f"/api/v1/pacientes/{paciente['paciente_id']}/prontuario"
+    assert client.get(url, headers=colega).json["atendimentos"] == []
 
 
 def test_colega_le_a_ficha_aprovada_mas_nao_o_historico(client, cena, aluno, professor, admin, colega):
