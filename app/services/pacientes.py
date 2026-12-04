@@ -81,19 +81,34 @@ class PacienteService:
         database.commit("O paciente possui registros vinculados e não pode ser excluído.")
 
     # --- Visão clínica agregada -------------------------------------------------
-    def get_prontuario(self, user: Usuario, paciente_id: int) -> Prontuario | SimpleNamespace:
+    def get_prontuario(self, user: Usuario, paciente_id: int) -> SimpleNamespace:
         prontuario = self.prontuarios.get_by_paciente(paciente_id)
         if prontuario is None:
             raise NotFoundError("Prontuário não encontrado.")
-        if user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.ALUNO):  # sem mexer no objeto do banco
-            return SimpleNamespace(
-                id=prontuario.id,
-                paciente_id=prontuario.paciente_id,
-                criado_em=prontuario.criado_em,
-                paciente=prontuario.paciente,
-                condicoes_medicas=prontuario.condicoes_medicas,
-                alergias=prontuario.alergias,
-                medicamentos=prontuario.medicamentos,
-                atendimentos=access.visible_atendimentos(user, prontuario.atendimentos),
-            )
-        return prontuario
+        return SimpleNamespace(  # sem mexer no objeto do banco
+            id=prontuario.id,
+            paciente_id=prontuario.paciente_id,
+            criado_em=prontuario.criado_em,
+            paciente=prontuario.paciente,
+            condicoes_medicas=prontuario.condicoes_medicas,
+            alergias=prontuario.alergias,
+            medicamentos=prontuario.medicamentos,
+            atendimentos=access.visible_atendimentos(user, prontuario.atendimentos),
+            relatos=self._relatos(user, prontuario),
+        )
+
+    @staticmethod
+    def _relatos(user: Usuario, prontuario: Prontuario) -> list[dict]:
+        relatos = []
+        for atendimento in prontuario.atendimentos:
+            for ficha in atendimento.fichas:
+                texto = (ficha.semiologia.medicamentos_alergias or "").strip() if ficha.semiologia else ""
+                if texto and access.ficha_readable(user, ficha):
+                    relatos.append({
+                        "ficha_id": ficha.id,
+                        "status": ficha.status,
+                        "aluno_nome": atendimento.aluno.nome if atendimento.aluno else None,
+                        "data": ficha.aprovada_em or ficha.enviada_em or ficha.criada_em,
+                        "texto": texto,
+                    })
+        return sorted(relatos, key=lambda r: (r["data"], r["ficha_id"]), reverse=True)

@@ -65,6 +65,13 @@ def ficha_visible(user: Usuario, ficha: Ficha) -> bool:
     return user.perfil != PerfilUsuario.PROFESSOR or ficha.status != StatusFicha.RASCUNHO
 
 
+def ficha_readable(user: Usuario, ficha: Ficha) -> bool:
+    """Pode ler o conteúdo: o aluno lê as próprias e, dos colegas, só as aprovadas."""
+    if user.perfil == PerfilUsuario.ALUNO:
+        return ficha.atendimento.aluno_id == user.id or ficha.status == StatusFicha.APROVADA
+    return user.perfil != PerfilUsuario.RECEPCAO and ficha_visible(user, ficha)
+
+
 def visible_atendimentos(user: Usuario, atendimentos: list[Atendimento]) -> list:
     """Professor: sem rascunhos. Aluno: sem o retorno do professor aos colegas."""
     if user.perfil == PerfilUsuario.ALUNO:

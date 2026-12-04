@@ -182,6 +182,50 @@ def test_correcao_zera_vitais_e_encaminhamento_so_do_dono(client, cena, aluno, o
     assert client.get(url, headers=h).json == []
 
 
+@pytest.mark.parametrize(
+    "passos, colega_ve, professor_ve",
+    [
+        ((), False, False),
+        (("enviar",), False, True),
+        (("enviar", "CORRECAO_SOLICITADA"), False, True),
+        (("enviar", "APROVADA"), True, True),
+    ],
+)
+def test_relatos_no_prontuario(client, cena, aluno, outro_aluno, professor, admin, passos, colega_ve, professor_ve):
+    hp = professor[1]
+    fid = cena.ficha(cena.atendimento())
+    texto = {"medicamentos_alergias": " Alergia a dipirona "}
+    assert client.patch(f"{F}/{fid}", json=texto, headers=aluno[1]).status_code == 200
+    vazia = cena.ficha(cena.atendimento())
+    for passo in passos:
+        if passo == "enviar":
+            assert client.patch(f"{F}/{fid}/submeter", headers=aluno[1]).status_code == 200
+        else:
+            corpo = {"decisao": passo, "observacao": "Rever"}
+            assert client.post(f"{F}/{fid}/aprovacoes", json=corpo, headers=hp).status_code == 200
+
+    def relatos(h):
+        return client.get(f"/api/v1/pacientes/{cena.paciente_id}/prontuario", headers=h).json["relatos"]
+
+    esperado = relatos(aluno[1])
+    assert [(r["ficha_id"], r["texto"]) for r in esperado] == [(fid, "Alergia a dipirona")]
+    assert vazia not in [r["ficha_id"] for r in esperado]
+    assert relatos(admin[1]) == esperado
+    assert relatos(outro_aluno[1]) == (esperado if colega_ve else [])
+    assert relatos(hp) == (esperado if professor_ve else [])
+
+
+def test_relatos_do_mais_novo_para_o_mais_antigo(client, cena, aluno, professor):
+    fichas = []
+    for texto in ("Antiga", "Nova"):
+        fid = cena.ficha(cena.atendimento())
+        corpo = {"medicamentos_alergias": texto}
+        assert client.patch(f"{F}/{fid}", json=corpo, headers=aluno[1]).status_code == 200
+        fichas.append(fid)
+    url = f"/api/v1/pacientes/{cena.paciente_id}/prontuario"
+    assert [r["texto"] for r in client.get(url, headers=aluno[1]).json["relatos"]] == ["Nova", "Antiga"]
+
+
 def test_formato_das_respostas_e_o_mesmo(client, cena, aluno, professor):
     aid = cena.atendimento()
     cena.ficha(aid, "enviar")

@@ -123,6 +123,16 @@ class ProntuarioAtendimentoOut(OutputSchema):
     reabertura: ReaberturaOut | None = None
 
 
+class RelatoClinicoOut(OutputSchema):
+    """O que o aluno escreveu em "Medicamentos em uso e alergias" de uma ficha."""
+
+    ficha_id: int
+    status: StatusFicha
+    aluno_nome: str | None = None
+    data: datetime
+    texto: str
+
+
 class ProntuarioOut(OutputSchema):
     id: int
     paciente_id: int
@@ -132,3 +142,5 @@ class ProntuarioOut(OutputSchema):
     alergias: list[AlergiaOut] = Field(default_factory=list)
     medicamentos: list[MedicamentoOut] = Field(default_factory=list)
     atendimentos: list[ProntuarioAtendimentoOut] = Field(default_factory=list)
+    # do mais novo para o mais antigo, só das fichas que o usuário pode ver
+    relatos: list[RelatoClinicoOut] = Field(default_factory=list)

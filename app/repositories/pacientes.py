@@ -69,6 +69,9 @@ class ProntuarioRepository(BaseRepository[Prontuario]):
                 .selectinload(Atendimento.fichas)
                 .selectinload(Ficha.aprovacoes)
                 .selectinload(Aprovacao.professor),
+                selectinload(Prontuario.atendimentos)
+                .selectinload(Atendimento.fichas)
+                .selectinload(Ficha.semiologia),
             )
         )
 
