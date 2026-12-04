@@ -73,9 +73,13 @@ def ficha_readable(user: Usuario, ficha: Ficha) -> bool:
 
 
 def visible_atendimentos(user: Usuario, atendimentos: list[Atendimento]) -> list:
-    """Professor: sem rascunhos. Aluno: sem o retorno do professor aos colegas."""
+    """Aluno: os próprios e, dos colegas, só os aprovados. Professor: sem rascunhos."""
     if user.perfil == PerfilUsuario.ALUNO:
-        return [item if item.aluno_id == user.id else _DeOutroAluno(item) for item in atendimentos]
+        return [
+            item if item.aluno_id == user.id else _DeOutroAluno(item)
+            for item in atendimentos
+            if item.aluno_id == user.id or item.status == StatusFicha.APROVADA
+        ]
     if user.perfil != PerfilUsuario.PROFESSOR:
         return atendimentos
     return [item for item in map(_SemRascunhos, atendimentos) if item.fichas]

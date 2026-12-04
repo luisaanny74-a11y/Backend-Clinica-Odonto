@@ -175,8 +175,8 @@ def test_colega_nao_sabe_da_reabertura(client, api, cena, paciente):
     cena.aprovar()
     cena.reabrir()
     assert client.get(cena.url, headers=colega).status_code == 403
-    linha = client.get(prontuario, headers=colega).json["atendimentos"][0]
-    assert linha["reabertura"] is None and linha["observacao_correcao"] is None
+    # reaberta, a ficha deixa de estar aprovada: o colega não a vê na lista
+    assert client.get(prontuario, headers=colega).json["atendimentos"] == []
     cena.enviar()
     cena.decidir(APROVADA)
     assert client.get(cena.url, headers=colega).json["reabertura"] is None
