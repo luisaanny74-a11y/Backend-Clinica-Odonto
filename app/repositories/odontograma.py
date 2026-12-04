@@ -28,15 +28,20 @@ class RegistroOdontogramaRepository(BaseRepository[OdontogramaRegistro]):
             )
         )
 
-    def atendimentos_enviados(self, prontuario_id: int) -> set[int]:
-        """Atendimentos do prontuário com alguma ficha que já saiu do rascunho."""
-        return set(
-            db.session.scalars(
-                select(Ficha.atendimento_id)
-                .join(Atendimento, Atendimento.id == Ficha.atendimento_id)
-                .where(Atendimento.prontuario_id == prontuario_id, Ficha.status != StatusFicha.RASCUNHO)
-            )
-        )
+    def situacoes(self, prontuario_id: int) -> dict[int, str]:
+        """Situação dos atendimentos do prontuário com alguma ficha que já saiu do rascunho."""
+        situacoes: dict[int, str] = {}
+        for atendimento_id, status in db.session.execute(
+            select(Ficha.atendimento_id, Ficha.status)
+            .join(Atendimento, Atendimento.id == Ficha.atendimento_id)
+            .where(Atendimento.prontuario_id == prontuario_id, Ficha.status != StatusFicha.RASCUNHO)
+        ):
+            # uma ficha aprovada trava o atendimento inteiro
+            if status == StatusFicha.APROVADA:
+                situacoes[atendimento_id] = "APROVADA"
+            else:
+                situacoes.setdefault(atendimento_id, "EM_REVISAO")
+        return situacoes
 
     def get_of_atendimento(self, atendimento_id: int, registro_id: int) -> OdontogramaRegistro | None:
         return db.session.scalar(

@@ -1,8 +1,15 @@
 """Rascunho é só do aluno: o professor recebe apenas o que já foi enviado."""
 import pytest
 
+from app.models import PerfilUsuario
+
 A = "/api/v1/atendimentos"
 F = "/api/v1/fichas"
+
+
+@pytest.fixture()
+def outro_aluno(api):
+    return api.as_(PerfilUsuario.ALUNO)
 
 
 @pytest.fixture()
@@ -102,6 +109,77 @@ def test_rascunho_novo_nao_esconde_a_ficha_aprovada(client, cena, aluno, profess
         assert (item["ficha_id"], item["status"]) == (aprovada, "APROVADA")
     assert client.get(f"{A}?status=RASCUNHO", headers=hp).json == []
     assert client.get(f"{A}/{aid}", headers=aluno[1]).json["ficha_id"] == rascunho
+
+
+@pytest.mark.parametrize(
+    "passos, situacao",
+    [
+        (None, "RASCUNHO"),
+        ((), "RASCUNHO"),
+        (("enviar",), "EM_REVISAO"),
+        (("enviar", "CORRECAO_SOLICITADA"), "EM_REVISAO"),
+        (("enviar", "CORRECAO_SOLICITADA", "enviar"), "EM_REVISAO"),
+        (("enviar", "APROVADA"), "APROVADA"),
+    ],
+)
+def test_situacao_de_cada_marca(client, cena, aluno, outro_aluno, professor, admin, passos, situacao):
+    hp = professor[1]
+    aid, outro = cena.atendimento(), cena.atendimento()
+    if passos is not None:
+        cena.ficha(aid, *passos, professor=hp)
+    cena.ficha(outro, "enviar", "APROVADA", professor=hp)
+
+    def situacoes(h):
+        r = client.get(f"/api/v1/prontuarios/{cena.prontuario}/odontograma", headers=h).json["registros"]
+        return {x["atendimento_id"]: x["situacao"] for x in r}
+
+    for h in (aluno[1], outro_aluno[1], admin[1]):
+        assert situacoes(h) == {aid: situacao, outro: "APROVADA"}
+    esperado = {outro: "APROVADA"} if situacao == "RASCUNHO" else {aid: situacao, outro: "APROVADA"}
+    assert situacoes(hp) == esperado
+
+
+def test_situacao_acompanha_cancelar_e_reabrir(client, cena, aluno, professor):
+    h, hp = aluno[1], professor[1]
+    fid = cena.ficha(cena.atendimento(), "enviar")
+
+    def situacao():
+        url = f"/api/v1/prontuarios/{cena.prontuario}/odontograma"
+        return client.get(url, headers=h).json["registros"][0]["situacao"]
+
+    assert client.patch(f"{F}/{fid}/cancelar-envio", headers=h).status_code == 200
+    assert situacao() == "RASCUNHO"
+    assert client.patch(f"{F}/{fid}/submeter", headers=h).status_code == 200
+    assert client.post(f"{F}/{fid}/aprovacoes", json={"decisao": "APROVADA"}, headers=hp).status_code == 200
+    assert situacao() == "APROVADA"
+    assert client.patch(f"{F}/{fid}/reabrir", json={"motivo": "Dente trocado"}, headers=hp).status_code == 200
+    assert situacao() == "EM_REVISAO"
+
+
+def test_correcao_zera_vitais_e_encaminhamento_so_do_dono(client, cena, aluno, outro_aluno, professor, admin,
+                                                          especialidade_id):
+    h, hp = aluno[1], professor[1]
+    aid = cena.atendimento()
+    fid = cena.ficha(aid)
+    corpo = {"necessita_encaminhamento": True, "especialidade_encaminhamento_id": especialidade_id}
+    assert client.patch(f"{F}/{fid}", json=corpo, headers=h).status_code == 200
+    assert client.patch(f"{F}/{fid}/submeter", headers=h).status_code == 200
+    url = f"{A}/{aid}/sinais-vitais"
+    sid = client.get(url, headers=h).json[0]["id"]
+    limpar = {"especialidade_encaminhamento_id": None}
+
+    # aguardando aprovação: nem o dono
+    assert client.delete(f"{url}/{sid}", headers=h).status_code >= 400
+    corpo = {"decisao": "CORRECAO_SOLICITADA", "observacao": "Rever"}
+    assert client.post(f"{F}/{fid}/aprovacoes", json=corpo, headers=hp).status_code == 200
+    for outro in (outro_aluno[1], hp, admin[1]):
+        assert client.delete(f"{url}/{sid}", headers=outro).status_code == 403
+        assert client.patch(f"{F}/{fid}", json=limpar, headers=outro).status_code == 403
+    assert client.delete(f"{url}/{sid}", headers=h).status_code == 204
+    assert client.patch(f"{F}/{fid}", json=limpar, headers=h).status_code == 200
+    ficha = client.get(f"{F}/{fid}", headers=h).json["semiologia"]
+    assert ficha["especialidade_encaminhamento_id"] is None
+    assert client.get(url, headers=h).json == []
 
 
 def test_formato_das_respostas_e_o_mesmo(client, cena, aluno, professor):

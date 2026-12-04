@@ -9,7 +9,7 @@ from app.repositories.odontograma import (
     RegistroOdontogramaRepository,
 )
 from app.repositories.pacientes import ProntuarioRepository
-from app.schemas.odontograma import RegistroCreate, RegistroUpdate
+from app.schemas.odontograma import RegistroCreate, RegistroOut, RegistroUpdate
 from app.services import access
 from app.services._utils import apply_changes
 
@@ -37,21 +37,28 @@ class OdontogramaService:
         return registro
 
     # --- consulta ---------------------------------------------------------------------
-    def get_by_prontuario(self, user: Usuario, prontuario_id: int) -> Odontograma | dict:
+    def get_by_prontuario(self, user: Usuario, prontuario_id: int) -> dict:
         if self.prontuarios.get(prontuario_id) is None:
             raise NotFoundError("Prontuário não encontrado.")
         odontograma = self.odontogramas.get_by_prontuario(prontuario_id)
         if odontograma is None:  # ainda sem marcações: estrutura vazia, não erro
             return {"id": None, "prontuario_id": prontuario_id, "criado_em": None, "registros": []}
+        situacoes = self.registros.situacoes(prontuario_id)
+        registros = odontograma.registros
         if user.perfil == PerfilUsuario.PROFESSOR:  # sem as marcações de rascunhos
-            enviados = self.registros.atendimentos_enviados(prontuario_id)
-            return {
-                "id": odontograma.id,
-                "prontuario_id": odontograma.prontuario_id,
-                "criado_em": odontograma.criado_em,
-                "registros": [r for r in odontograma.registros if r.atendimento_id in enviados],
-            }
-        return odontograma
+            registros = [r for r in registros if r.atendimento_id in situacoes]
+        return {
+            "id": odontograma.id,
+            "prontuario_id": odontograma.prontuario_id,
+            "criado_em": odontograma.criado_em,
+            "registros": [
+                {
+                    **RegistroOut.model_validate(r).model_dump(),
+                    "situacao": situacoes.get(r.atendimento_id, "RASCUNHO"),
+                }
+                for r in registros
+            ],
+        }
 
     def list_registros(self, user: Usuario, atendimento_id: int) -> list[OdontogramaRegistro]:
         access.ensure_can_view(user, access.get_atendimento(atendimento_id))

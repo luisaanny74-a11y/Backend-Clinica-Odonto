@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import Field, field_validator
 
@@ -45,11 +46,16 @@ class RegistroOut(OutputSchema):
     registrado_em: datetime
 
 
+class RegistroDoProntuarioOut(RegistroOut):
+    # RASCUNHO (nunca enviada), EM_REVISAO (enviada ou em correção) ou APROVADA
+    situacao: Literal["RASCUNHO", "EM_REVISAO", "APROVADA"]
+
+
 class OdontogramaOut(OutputSchema):
     id: int | None = None
     prontuario_id: int
     criado_em: datetime | None = None
-    registros: list[RegistroOut] = Field(default_factory=list)
+    registros: list[RegistroDoProntuarioOut] = Field(default_factory=list)
 
 
 class CondicaoOdontologicaOut(OutputSchema):
