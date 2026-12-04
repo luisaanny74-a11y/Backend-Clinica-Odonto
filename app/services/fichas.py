@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy import delete
 
 from app import database
-from app.errors import BadRequestError, ForbiddenError, NotFoundError
+from app.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.extensions import db
 from app.models import (
     Aprovacao,
@@ -17,7 +17,7 @@ from app.models import (
 from app.models.enums import DecisaoAprovacao
 from app.repositories.atendimentos import EspecialidadeRepository
 from app.repositories.fichas import FichaRepository
-from app.schemas.ficha import AprovacaoCreate, FichasQuery, SemiologiaUpdate
+from app.schemas.ficha import AprovacaoCreate, FichasQuery, ReabrirIn, SemiologiaUpdate
 from app.services import access, ficha_workflow as workflow
 from app.services._utils import apply_changes, field_error
 from app.utils.time import utcnow
@@ -33,6 +33,13 @@ class FichaService:
     # --- helpers --------------------------------------------------------------------
     def _get(self, ficha_id: int) -> Ficha:
         ficha = self.fichas.get(ficha_id)
+        if ficha is None:
+            raise NotFoundError("Ficha não encontrada.")
+        return ficha
+
+    def _lock(self, ficha_id: int) -> Ficha:
+        """Para mudar a ficha: quem chegar depois espera e vê o resultado da primeira ação."""
+        ficha = self.fichas.get_for_update(ficha_id)
         if ficha is None:
             raise NotFoundError("Ficha não encontrada.")
         return ficha
@@ -77,6 +84,12 @@ class FichaService:
         self._ensure_can_view(user, ficha)
         return ficha
 
+    def get_detail(self, user: Usuario, ficha_id: int):
+        ficha = self.get(user, ficha_id)
+        if user.perfil == PerfilUsuario.ALUNO and ficha.atendimento.aluno_id != user.id:
+            return access.FichaDeOutroAluno(ficha)
+        return ficha
+
     def list(self, user: Usuario, query: FichasQuery) -> list[Ficha]:
         fichas = self.fichas.list(status=query.status)
         return [ficha for ficha in fichas if access.ficha_visible(user, ficha)]
@@ -93,7 +106,7 @@ class FichaService:
 
     # --- edição pelo aluno ------------------------------------------------------------------
     def save_draft(self, aluno: Usuario, ficha_id: int, data: SemiologiaUpdate) -> Ficha:
-        ficha = self._get(ficha_id)
+        ficha = self._lock(ficha_id)
         self._ensure_responsible_student(aluno, ficha, "Apenas o aluno responsável pode editar a ficha.")
         if not workflow.is_editable(ficha.status):
             raise BadRequestError("Ficha bloqueada para edição no status atual.")
@@ -110,7 +123,7 @@ class FichaService:
         return ficha
 
     def submit(self, aluno: Usuario, ficha_id: int) -> Ficha:
-        ficha = self._get(ficha_id)
+        ficha = self._lock(ficha_id)
         self._ensure_responsible_student(aluno, ficha, "Operação negada.")
         destino = StatusFicha.AGUARDANDO_APROVACAO
         if not workflow.can_transition(ficha.status, destino):
@@ -125,13 +138,46 @@ class FichaService:
         database.commit()
         return ficha
 
+    def cancel_submission(self, aluno: Usuario, ficha_id: int) -> Ficha:
+        """Desfaz o envio enquanto nenhum professor decidiu: a ficha volta para onde estava."""
+        ficha = self._lock(ficha_id)
+        self._ensure_responsible_student(aluno, ficha, "Apenas o aluno responsável pode cancelar o envio.")
+        if ficha.status in (StatusFicha.APROVADA, StatusFicha.CORRECAO_SOLICITADA):
+            raise ConflictError("Um professor já decidiu sobre este envio. Atualize a tela.")
+        if ficha.status != StatusFicha.AGUARDANDO_APROVACAO:
+            raise ConflictError("Esta ficha não está aguardando aprovação.")
+
+        # quem já foi avaliada nunca volta a rascunho (e por isso nunca pode ser excluída)
+        destino = StatusFicha.CORRECAO_SOLICITADA if ficha.aprovacoes else StatusFicha.RASCUNHO
+        if destino == StatusFicha.CORRECAO_SOLICITADA:
+            envios = self.fichas.envios_for_update(ficha.id)
+            ficha.versao = max(1, ficha.versao - 1)  # desfaz o aumento feito no reenvio
+            ficha.enviada_em = self._envio_avaliado(ficha, envios)
+        else:
+            ficha.enviada_em = None
+        ficha.status = destino
+        self.fichas.add_history(
+            ficha, anterior=StatusFicha.AGUARDANDO_APROVACAO, novo=destino, usuario_id=aluno.id
+        )
+        database.commit()
+        return ficha
+
+    @staticmethod
+    def _envio_avaliado(ficha: Ficha, envios: list):
+        """Data do último envio que um professor chegou a avaliar (não conta os cancelados)."""
+        ultima = ficha.aprovacoes[-1].criado_em
+        anteriores = [e.criado_em for e in envios[:-1] if e.criado_em <= ultima]
+        return anteriores[-1] if anteriores else None
+
     def delete(self, aluno: Usuario, ficha_id: int) -> None:
-        ficha = self._get(ficha_id)
+        ficha = self._lock(ficha_id)
         self._ensure_responsible_student(
             aluno, ficha, "Apenas o aluno responsável pode excluir a ficha."
         )
         if ficha.status != StatusFicha.RASCUNHO:
             raise BadRequestError("Somente fichas em rascunho podem ser excluídas.")
+        if ficha.aprovacoes:
+            raise ConflictError("Esta ficha já foi avaliada e não pode ser excluída.")
 
         atendimento = ficha.atendimento
         is_only_ficha = all(item.id == ficha.id for item in atendimento.fichas)
@@ -149,7 +195,8 @@ class FichaService:
 
     # --- revisão pelo professor -------------------------------------------------------------------
     def decide(self, professor: Usuario, ficha_id: int, data: AprovacaoCreate) -> StatusFicha:
-        ficha = self.get(professor, ficha_id)
+        ficha = self._lock(ficha_id)
+        self._ensure_can_view(professor, ficha)
         if ficha.status != StatusFicha.AGUARDANDO_APROVACAO:
             raise BadRequestError("Esta ficha não está aguardando revisão.")
 
@@ -171,3 +218,25 @@ class FichaService:
         self.fichas.add_history(ficha, anterior=anterior, novo=novo, usuario_id=professor.id)
         database.commit()
         return novo
+
+    def reopen(self, user: Usuario, ficha_id: int, data: ReabrirIn) -> Ficha:
+        """Aprovada com erro: volta para correção. A aprovação continua registrada."""
+        ficha = self._lock(ficha_id)
+        self._ensure_can_view(user, ficha)
+        if ficha.status != StatusFicha.APROVADA:
+            raise ConflictError("Esta ficha não está aprovada. Ela pode já ter sido reaberta: atualize a tela.")
+
+        novo = StatusFicha.CORRECAO_SOLICITADA
+        ficha.status = novo
+        ficha.aprovada_em = None
+        self.fichas.add_aprovacao(
+            Aprovacao(
+                ficha_id=ficha.id,
+                professor_id=user.id,
+                decisao=DecisaoAprovacao.CORRECAO_SOLICITADA,
+                observacao=data.motivo,
+            )
+        )
+        self.fichas.add_history(ficha, anterior=StatusFicha.APROVADA, novo=novo, usuario_id=user.id)
+        database.commit()
+        return ficha

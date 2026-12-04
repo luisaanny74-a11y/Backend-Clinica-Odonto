@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from pydantic import Field, model_validator
 
-from app.models.enums import DecisaoAprovacao, StatusFicha
+from app.models.enums import DecisaoAprovacao, PerfilUsuario, StatusFicha
 from app.schemas.common import InputSchema, OptStr, OutputSchema
 
 
@@ -62,6 +62,23 @@ class UltimaDecisaoOut(OutputSchema):
     criado_em: datetime
 
 
+class ReaberturaOut(OutputSchema):
+    """Ficha reaberta depois de aprovada (continua aqui mesmo após nova aprovação)."""
+
+    aprovada_por: str | None = None
+    aprovada_em: datetime
+    reaberta_por: str | None = None
+    reaberta_perfil: PerfilUsuario | None = None
+    reaberta_em: datetime
+    reenviada_por: str | None = None
+    reenviada_em: datetime | None = None
+    atual: bool
+
+
+class ReabrirIn(InputSchema):
+    motivo: str = Field(min_length=1, max_length=1000)
+
+
 class FichaOut(OutputSchema):
     id: int
     atendimento_id: int
@@ -75,6 +92,7 @@ class FichaOut(OutputSchema):
     paciente: FichaPacienteOut
     aluno: FichaAlunoOut
     ultima_decisao: UltimaDecisaoOut | None = None
+    reabertura: ReaberturaOut | None = None
 
 
 class FichaCreateOut(OutputSchema):
@@ -109,6 +127,8 @@ class AprovacaoOut(OutputSchema):
     ficha_id: int
     professor_id: int
     professor_nome: str | None = None
+    professor_perfil: PerfilUsuario | None = None
+    reabertura: bool = False
     decisao: DecisaoAprovacao
     observacao: str | None = None
     criado_em: datetime
@@ -125,4 +145,6 @@ class HistoricoStatusOut(OutputSchema):
     status_novo: str
     usuario_id: int
     usuario_nome: str | None = None
+    usuario_perfil: PerfilUsuario | None = None
+    evento: str
     criado_em: datetime

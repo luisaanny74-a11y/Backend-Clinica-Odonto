@@ -27,6 +27,40 @@ class FichaRepository(BaseRepository[Ficha]):
             stmt = stmt.where(Ficha.status == status)
         return list(db.session.scalars(stmt))
 
+    def get_for_update(self, ficha_id: int) -> Ficha | None:
+        """Trava a ficha até o commit e relê o estado atual: só uma ação por vez."""
+        return db.session.scalar(
+            select(Ficha)
+            .where(Ficha.id == ficha_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    def lock_by_atendimento(self, atendimento_id: int) -> list[Ficha]:
+        return [
+            *db.session.scalars(
+                select(Ficha)
+                .where(Ficha.atendimento_id == atendimento_id)
+                .order_by(Ficha.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ]
+
+    def envios_for_update(self, ficha_id: int) -> list[HistoricoStatusFicha]:
+        """Envios, do mais antigo ao mais novo (leitura atual, não a do início da transação)."""
+        return [
+            *db.session.scalars(
+                select(HistoricoStatusFicha)
+                .where(
+                    HistoricoStatusFicha.ficha_id == ficha_id,
+                    HistoricoStatusFicha.status_novo == StatusFicha.AGUARDANDO_APROVACAO.value,
+                )
+                .order_by(HistoricoStatusFicha.criado_em, HistoricoStatusFicha.id)
+                .with_for_update()
+            )
+        ]
+
     def add_history(self, ficha: Ficha, *, anterior: StatusFicha | None, novo: StatusFicha, usuario_id: int) -> None:
         db.session.add(
             HistoricoStatusFicha(

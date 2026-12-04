@@ -59,7 +59,7 @@ class OdontogramaService:
 
     # --- escrita (aluno responsável) ----------------------------------------------------------
     def add_registro(self, aluno: Usuario, atendimento_id: int, data: RegistroCreate) -> OdontogramaRegistro:
-        atendimento = access.get_atendimento_owned(aluno, atendimento_id, message="Não autorizado.")
+        atendimento = access.get_atendimento_for_records(aluno, atendimento_id, "Não autorizado.")
         self._require_condicao(data.condicao_id)
 
         odontograma = self.odontogramas.get_by_prontuario(atendimento.prontuario_id)
@@ -80,7 +80,7 @@ class OdontogramaService:
 
     def update_registro(self, aluno: Usuario, atendimento_id: int, registro_id: int,
                         data: RegistroUpdate) -> OdontogramaRegistro:
-        access.get_atendimento_owned(aluno, atendimento_id, message="Não autorizado.")
+        access.get_atendimento_for_records(aluno, atendimento_id, "Não autorizado.")
         registro = self._get_registro(atendimento_id, registro_id)
         changes = data.model_dump(exclude_unset=True)
         if changes.get("condicao_id") is not None:
@@ -90,7 +90,7 @@ class OdontogramaService:
         return registro
 
     def delete_registro(self, aluno: Usuario, atendimento_id: int, registro_id: int) -> None:
-        access.get_atendimento_owned(aluno, atendimento_id, message="Não autorizado.")
+        access.get_atendimento_for_records(aluno, atendimento_id, "Não autorizado.")
         self.registros.delete(self._get_registro(atendimento_id, registro_id))
         database.commit()
 

@@ -10,6 +10,7 @@ from app.schemas.ficha import (
     FichasQuery,
     FichaSubmitOut,
     HistoricoStatusOut,
+    ReabrirIn,
     SemiologiaUpdate,
 )
 from app.security import permissions
@@ -29,11 +30,11 @@ def criar_semiologia(atendimento_id: int):
 
 
 @bp.get("/fichas")
-@auth_required(*permissions.PROFESSOR)
+@auth_required(*permissions.PROFESSOR, *permissions.ADMIN)
 @validate(query=FichasQuery)
 @responds(FichaOut, many=True)
 def listar(query: FichasQuery):
-    """Lista fichas para revisão (?status=AGUARDANDO_APROVACAO). PROFESSOR."""
+    """Lista fichas para revisão (?status=AGUARDANDO_APROVACAO). PROFESSOR (sem rascunhos)/ADMIN."""
     return service.list(current_user(), query)
 
 
@@ -42,7 +43,7 @@ def listar(query: FichasQuery):
 @responds(FichaOut)
 def obter(ficha_id: int):
     """Consulta a ficha (aluno: as suas e as aprovadas; professor: as enviadas; admin: todas)."""
-    return service.get(current_user(), ficha_id)
+    return service.get_detail(current_user(), ficha_id)
 
 
 @bp.patch("/fichas/<int:ficha_id>")
@@ -62,11 +63,28 @@ def submeter(ficha_id: int):
     return service.submit(current_user(), ficha_id)
 
 
+@bp.patch("/fichas/<int:ficha_id>/cancelar-envio")
+@auth_required(*permissions.ALUNO)
+@responds(FichaSubmitOut)
+def cancelar_envio(ficha_id: int):
+    """Desfaz o envio enquanto nenhum professor decidiu. ALUNO responsável."""
+    return service.cancel_submission(current_user(), ficha_id)
+
+
+@bp.patch("/fichas/<int:ficha_id>/reabrir")
+@auth_required(*permissions.PROFESSOR, *permissions.ADMIN)
+@validate(body=ReabrirIn)
+@responds(FichaSubmitOut)
+def reabrir(ficha_id: int, body: ReabrirIn):
+    """Reabre para correção uma ficha aprovada (motivo obrigatório). PROFESSOR/ADMIN."""
+    return service.reopen(current_user(), ficha_id, body)
+
+
 @bp.delete("/fichas/<int:ficha_id>")
 @auth_required(*permissions.ALUNO)
 @responds(status=204)
 def excluir(ficha_id: int):
-    """Exclui uma ficha ainda em RASCUNHO. ALUNO responsável."""
+    """Exclui uma ficha em RASCUNHO que nunca foi avaliada. ALUNO responsável."""
     service.delete(current_user(), ficha_id)
 
 

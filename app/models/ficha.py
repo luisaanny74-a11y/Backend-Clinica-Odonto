@@ -48,6 +48,27 @@ class Ficha(db.Model):
                 return aprovacao
         return None
 
+    @property
+    def reabertura(self) -> dict | None:
+        """Quem aprovou primeiro, quem reabriu por último e se o aluno já reenviou."""
+        ultima = next((a for a in reversed(self.aprovacoes) if a.reabertura), None)
+        if ultima is None:
+            return None
+        original = next(a for a in self.aprovacoes if a.decisao == DecisaoAprovacao.APROVADA)
+        reenviada = self.enviada_em is not None and self.enviada_em > ultima.criado_em
+        decisao = self.ultima_decisao
+        return {
+            "aprovada_por": original.professor_nome,
+            "aprovada_em": original.criado_em,
+            "reaberta_por": ultima.professor_nome,
+            "reaberta_perfil": ultima.professor_perfil,
+            "reaberta_em": ultima.criado_em,
+            "reenviada_por": self.aluno.nome if reenviada else None,
+            "reenviada_em": self.enviada_em if reenviada else None,
+            # a ficha está em correção por causa desta reabertura
+            "atual": decisao is not None and decisao.id == ultima.id,
+        }
+
 
 class FichaSemiologia(db.Model):
     __tablename__ = "fichas_semiologia"
@@ -94,6 +115,23 @@ class Aprovacao(db.Model):
     def professor_nome(self) -> str | None:
         return self.professor.nome if self.professor is not None else None
 
+    @property
+    def professor_perfil(self):
+        """ADMIN quando a Coordenação reabriu a ficha."""
+        return self.professor.perfil if self.professor is not None else None
+
+    @property
+    def reabertura(self) -> bool:
+        """Correção pedida depois de aprovada: só acontece quando a ficha é reaberta."""
+        if self.decisao != DecisaoAprovacao.CORRECAO_SOLICITADA or self.ficha is None:
+            return False
+        anterior = None
+        for aprovacao in self.ficha.aprovacoes:
+            if aprovacao.id == self.id:
+                break
+            anterior = aprovacao
+        return anterior is not None and anterior.decisao == DecisaoAprovacao.APROVADA
+
 
 class HistoricoStatusFicha(db.Model):
     """Rastreabilidade das mudanças de estado da ficha."""
@@ -113,3 +151,23 @@ class HistoricoStatusFicha(db.Model):
     @property
     def usuario_nome(self) -> str | None:
         return self.usuario.nome if self.usuario is not None else None
+
+    @property
+    def usuario_perfil(self):
+        return self.usuario.perfil if self.usuario is not None else None
+
+    @property
+    def evento(self) -> str:
+        """O que aconteceu. Voltar para correção pode ser decisão, reabertura ou envio cancelado."""
+        S = StatusFicha
+        anterior, novo = self.status_anterior, self.status_novo
+        if novo == S.RASCUNHO.value:
+            return "ENVIO_CANCELADO" if anterior else "CRIADA"
+        if novo == S.AGUARDANDO_APROVACAO.value:
+            return "REENVIADA" if anterior == S.CORRECAO_SOLICITADA.value else "ENVIADA"
+        if novo == S.CORRECAO_SOLICITADA.value:
+            if anterior == S.APROVADA.value:
+                return "REABERTA"
+            if self.usuario_id == self.ficha.atendimento.aluno_id:
+                return "ENVIO_CANCELADO"
+        return novo

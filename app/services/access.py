@@ -3,6 +3,7 @@
 - Só o aluno responsável altera o atendimento e o que pertence a ele.
 - Professor e admin podem consultar; recepção não acessa dados clínicos.
 - Rascunho é só do aluno: o professor só recebe o que já foi enviado alguma vez.
+- Sinais vitais e odontograma ficam bloqueados com a ficha em revisão ou aprovada.
 - Atendimento finalizado vira somente leitura (exceto o fluxo de revisão das fichas).
 """
 from __future__ import annotations
@@ -10,7 +11,10 @@ from __future__ import annotations
 from app.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.models import Atendimento, Ficha, PerfilUsuario, StatusFicha, Usuario
 from app.repositories.atendimentos import AtendimentoRepository
+from app.repositories.fichas import FichaRepository
+from app.services import ficha_workflow as workflow
 
+_fichas = FichaRepository()
 _atendimentos = AtendimentoRepository()
 
 
@@ -27,10 +31,23 @@ class _SemRascunhos:
         return prop.fget(self) if isinstance(prop, property) else getattr(self._atendimento, name)
 
 
+class FichaDeOutroAluno:
+    """A ficha aprovada de um colega: sem dizer se ela já foi reaberta."""
+
+    reabertura = None
+
+    def __init__(self, ficha: Ficha):
+        self._ficha = ficha
+
+    def __getattr__(self, name: str):
+        return getattr(self._ficha, name)
+
+
 class _DeOutroAluno:
     """O atendimento de um colega: sem o retorno do professor, só quem aprovou."""
 
     observacao_correcao = None
+    reabertura = None
 
     def __init__(self, atendimento: Atendimento):
         self._atendimento = atendimento
@@ -80,6 +97,16 @@ def get_atendimento_owned(user: Usuario, atendimento_id: int, *, editable: bool 
     ensure_owner(user, atendimento, message)
     if editable:
         ensure_open(atendimento)
+    return atendimento
+
+
+def get_atendimento_for_records(user: Usuario, atendimento_id: int, message: str | None = None) -> Atendimento:
+    """Para mudar sinais vitais e odontograma: nada pode estar em revisão ou aprovado."""
+    atendimento = get_atendimento_owned(user, atendimento_id, message=message)
+    if not all(workflow.is_editable(ficha.status) for ficha in _fichas.lock_by_atendimento(atendimento_id)):
+        raise BadRequestError(
+            "Sinais vitais e odontograma só podem mudar com a ficha em rascunho ou em correção."
+        )
     return atendimento
 
 

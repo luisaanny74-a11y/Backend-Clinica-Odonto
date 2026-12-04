@@ -96,7 +96,7 @@ class SinaisVitaisService:
         return item
 
     def create(self, aluno: Usuario, atendimento_id: int, data: SinaisVitaisIn) -> SinaisVitais:
-        access.get_atendimento_owned(aluno, atendimento_id, message="Apenas o aluno responsável pode registrar os sinais vitais.")
+        access.get_atendimento_for_records(aluno, atendimento_id, "Apenas o aluno responsável pode registrar os sinais vitais.")
         item = self.sinais.add(
             SinaisVitais(atendimento_id=atendimento_id, registrado_por=aluno.id, **data.model_dump(exclude_none=True))
         )
@@ -112,7 +112,7 @@ class SinaisVitaisService:
         return self._get(atendimento_id, sinais_id)
 
     def update(self, aluno: Usuario, atendimento_id: int, sinais_id: int, data: SinaisVitaisIn) -> SinaisVitais:
-        access.get_atendimento_owned(aluno, atendimento_id)
+        access.get_atendimento_for_records(aluno, atendimento_id)
         item = self._get(atendimento_id, sinais_id)
         apply_changes(item, data.model_dump(exclude_unset=True, exclude_none=True))
         # a coerência da pressão precisa valer também para o valor *resultante* da mesclagem
@@ -127,6 +127,6 @@ class SinaisVitaisService:
         return item
 
     def delete(self, aluno: Usuario, atendimento_id: int, sinais_id: int) -> None:
-        access.get_atendimento_owned(aluno, atendimento_id)
+        access.get_atendimento_for_records(aluno, atendimento_id)
         self.sinais.delete(self._get(atendimento_id, sinais_id))
         database.commit()
