@@ -1,4 +1,4 @@
-"""Textos dos e-mails de onboarding (convite de ativação e confirmação de conta)."""
+"""Textos dos e-mails do sistema (convite de ativação, confirmação de conta e recuperação de senha)."""
 from __future__ import annotations
 
 from markupsafe import escape
@@ -62,3 +62,21 @@ def conta_ativada(*, nome: str, email: str) -> MailMessage:
         "Coordenação imediatamente.</p>",
     )
     return MailMessage(to=email, subject="Conta ativada com sucesso - Odonto UNINASSAU", text=text, html=html)
+
+
+def recuperacao_senha(*, nome: str, email: str, codigo: str, minutos: int) -> MailMessage:
+    text = (
+        f"Olá, {nome}.\n\n"
+        f"Seu código para redefinir a senha é: {codigo}\n"
+        f"Ele vale por {minutos} minutos e só pode ser usado uma vez.\n\n"
+        "Se você não pediu a recuperação, ignore esta mensagem."
+    )
+    html = (
+        "<div style='font-family:Arial,sans-serif;max-width:480px'>"
+        "<h2 style='color:#4B16D1'>Recuperação de senha</h2>"
+        f"<p>Olá, {escape(nome)}.</p><p>Seu código para redefinir a senha é:</p>"
+        f"<p style='font-size:32px;letter-spacing:8px;font-weight:bold'>{codigo}</p>"
+        f"<p>Ele vale por {minutos} minutos e só pode ser usado uma vez.</p>"
+        "<p style='color:#666'>Se você não pediu a recuperação, ignore esta mensagem.</p></div>"
+    )
+    return MailMessage(to=email, subject="Recuperação de senha - Odonto UNINASSAU", text=text, html=html)

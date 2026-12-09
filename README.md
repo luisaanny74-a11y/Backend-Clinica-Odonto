@@ -131,7 +131,7 @@ Os planos gratuitos mudam com frequência: confirme limites e preços em cada se
 | Front (Flutter Web) | Firebase Hosting, Netlify, Cloudflare Pages ou GitHub Pages |
 | API | Render (dorme após inatividade) ou PythonAnywhere |
 | Banco | Aiven ou TiDB Cloud (MySQL) |
-| E-mail real | Resend (API HTTPS), Brevo (SMTP) ou Gmail com senha de app |
+| E-mail real | Mailjet ou Resend (API HTTPS), Brevo (SMTP) ou Gmail com senha de app |
 
 Passos para a API (exemplo no Render):
 
@@ -153,9 +153,19 @@ RESEND_API_KEY=<chave>
 MAIL_FROM=Odonto UNINASSAU <onboarding@resend.dev>
 ```
 
+Para usar o Mailjet no lugar do Resend, troque as três últimas linhas por:
+
+```dotenv
+MAIL_PROVIDER=mailjet
+MAILJET_API_KEY=<chave pública>
+MAILJET_SECRET_KEY=<chave secreta>
+MAIL_FROM=Odonto UNINASSAU <seu-remetente-verificado@exemplo.com>
+```
+
 Observações:
 
-- Planos gratuitos de hospedagem costumam bloquear portas SMTP; prefira `resend` (HTTPS).
+- Planos gratuitos de hospedagem costumam bloquear portas SMTP; prefira `mailjet` ou `resend` (HTTPS).
+- Mailjet: verifique o remetente em *Account Settings → Sender domains & addresses* e use exatamente esse endereço em `MAIL_FROM`; o e-mail pode cair no spam enquanto não houver domínio próprio autenticado.
 - Sem domínio próprio verificado, o Resend só entrega para o e-mail da sua conta. Para testar com outro domínio, acrescente-o temporariamente em `INSTITUTIONAL_EMAIL_DOMAINS` e remova depois.
 - Crie o primeiro administrador uma vez, com `create-admin` apontando `DATABASE_URL` para o banco online.
 - Confira o deploy em `/health` (deve mostrar `"database": "ok"`).
