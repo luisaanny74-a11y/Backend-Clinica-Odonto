@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from pydantic import field_validator, model_serializer
 
+from app.models.enums import PerfilUsuario
 from app.schemas.common import InputSchema, OutputSchema
 
 
@@ -42,6 +43,7 @@ class DesempenhoAlunoOut(OutputSchema):
 class DesempenhoProfessorOut(OutputSchema):
     id: int
     nome: str
+    perfil: PerfilUsuario | None = None
     avaliacoes_total: int
     fichas_aprovadas: int
     correcoes_solicitadas: int

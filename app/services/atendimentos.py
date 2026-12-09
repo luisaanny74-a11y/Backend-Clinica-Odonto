@@ -4,6 +4,7 @@ from app import database
 from app.errors import BadRequestError, ConflictError, NotFoundError
 from app.models import Atendimento, PerfilUsuario, SinaisVitais, StatusFicha, Usuario
 from app.repositories.atendimentos import AtendimentoRepository, EspecialidadeRepository, SinaisVitaisRepository
+from app.repositories.fichas import FichaRepository
 from app.repositories.pacientes import ProntuarioRepository
 from app.schemas.atendimento import (
     AtendimentoCreate,
@@ -18,7 +19,8 @@ from app.utils.time import utcnow
 
 
 class AtendimentoService:
-    def __init__(self, atendimentos=None, prontuarios=None, especialidades=None):
+    def __init__(self, atendimentos=None, prontuarios=None, especialidades=None, fichas=None):
+        self.fichas = fichas or FichaRepository()
         self.atendimentos = atendimentos or AtendimentoRepository()
         self.prontuarios = prontuarios or ProntuarioRepository()
         self.especialidades = especialidades or EspecialidadeRepository()
@@ -46,7 +48,7 @@ class AtendimentoService:
         return self.atendimentos.list(aluno_id=aluno.id, status_ficha=query.status)
 
     def list(self, user: Usuario, query: AtendimentosQuery) -> list[Atendimento]:
-        if user.perfil == PerfilUsuario.PROFESSOR and query.status == StatusFicha.RASCUNHO:
+        if access.is_reviewer(user) and query.status == StatusFicha.RASCUNHO:
             return []
         atendimentos = self.atendimentos.list(
             aluno_id=query.aluno_id, prontuario_id=query.prontuario_id, status_ficha=query.status
@@ -61,6 +63,11 @@ class AtendimentoService:
     def update(self, aluno: Usuario, atendimento_id: int, data: AtendimentoUpdate) -> Atendimento:
         atendimento = access.get_atendimento_owned(aluno, atendimento_id)
         self._require_active_specialty(data.especialidade_id)
+        if atendimento.especialidade_id != data.especialidade_id and any(
+            ficha.status != StatusFicha.RASCUNHO or ficha.enviada_em is not None
+            for ficha in self.fichas.lock_by_atendimento(atendimento.id)
+        ):
+            raise ConflictError("A especialidade não pode ser trocada depois que a ficha foi enviada para revisão.")
         atendimento.especialidade_id = data.especialidade_id
         database.commit()
         return atendimento

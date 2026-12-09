@@ -30,11 +30,11 @@ def criar_semiologia(atendimento_id: int):
 
 
 @bp.get("/fichas")
-@auth_required(*permissions.PROFESSOR, *permissions.ADMIN)
+@auth_required(*permissions.REVIEWERS, *permissions.ADMIN)
 @validate(query=FichasQuery)
 @responds(FichaOut, many=True)
 def listar(query: FichasQuery):
-    """Lista fichas para revisão (?status=AGUARDANDO_APROVACAO). PROFESSOR (sem rascunhos)/ADMIN."""
+    """Lista fichas para revisão (?status=AGUARDANDO_APROVACAO). PROFESSOR/RESPONSAVEL_TECNICA (sem rascunhos)/ADMIN."""
     return service.list(current_user(), query)
 
 
@@ -72,11 +72,11 @@ def cancelar_envio(ficha_id: int):
 
 
 @bp.patch("/fichas/<int:ficha_id>/reabrir")
-@auth_required(*permissions.PROFESSOR, *permissions.ADMIN)
+@auth_required(*permissions.REVIEWERS, *permissions.ADMIN)
 @validate(body=ReabrirIn)
 @responds(FichaSubmitOut)
 def reabrir(ficha_id: int, body: ReabrirIn):
-    """Reabre para correção uma ficha aprovada (motivo obrigatório). PROFESSOR/ADMIN."""
+    """Reabre para correção uma ficha aprovada (motivo obrigatório). PROFESSOR/RESPONSAVEL_TECNICA/ADMIN."""
     return service.reopen(current_user(), ficha_id, body)
 
 
@@ -89,11 +89,11 @@ def excluir(ficha_id: int):
 
 
 @bp.post("/fichas/<int:ficha_id>/aprovacoes")
-@auth_required(*permissions.PROFESSOR)
+@auth_required(*permissions.REVIEWERS)
 @validate(body=AprovacaoCreate)
 @responds(DecisaoOut)
 def registrar_decisao(ficha_id: int, body: AprovacaoCreate):
-    """Aprova ou solicita correção (observação obrigatória na correção). PROFESSOR."""
+    """Aprova ou solicita correção (observação obrigatória na correção). PROFESSOR/RESPONSAVEL_TECNICA."""
     novo = service.decide(current_user(), ficha_id, body)
     return {"message": "Decisão registrada com sucesso.", "novo_status": novo}
 

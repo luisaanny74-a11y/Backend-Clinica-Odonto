@@ -6,6 +6,7 @@ class PerfilUsuario(str, enum.Enum):
     PROFESSOR = "PROFESSOR"
     ADMIN = "ADMIN"
     RECEPCAO = "RECEPCAO"
+    RESPONSAVEL_TECNICA = "RESPONSAVEL_TECNICA"
 
 
 class StatusFicha(str, enum.Enum):
@@ -13,6 +14,12 @@ class StatusFicha(str, enum.Enum):
     AGUARDANDO_APROVACAO = "AGUARDANDO_APROVACAO"
     CORRECAO_SOLICITADA = "CORRECAO_SOLICITADA"
     APROVADA = "APROVADA"
+
+
+class TipoDocumento(str, enum.Enum):
+    EXAME = "EXAME"
+    DOCUMENTO = "DOCUMENTO"
+    TERMO_CONSENTIMENTO = "TERMO_CONSENTIMENTO"
 
 
 class TipoAlergia(str, enum.Enum):

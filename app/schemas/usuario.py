@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.models.enums import PerfilUsuario
 from app.schemas.common import Email, EmailInstitucional, InputSchema, OptStr, OutputSchema, Senha
@@ -51,6 +51,26 @@ class UsuarioUpdate(InputSchema):
 
 class UsuarioStatusUpdate(InputSchema):
     ativo: bool
+
+
+class AlunoSimplesOut(OutputSchema):
+    """Lista enxuta de alunos ativos (para quem revisa fichas escolher um aluno)."""
+
+    id: int
+    nome: str
+    matricula: str | None = None
+    email: str
+
+
+class AlunosQuery(InputSchema):
+    ativo: bool = True
+
+    @field_validator("ativo")
+    @classmethod
+    def _so_ativos(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Só os alunos ativos podem ser listados.")
+        return value
 
 
 class UsuarioListQuery(InputSchema):

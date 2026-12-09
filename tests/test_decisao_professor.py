@@ -85,7 +85,7 @@ def test_so_o_nome_do_professor_e_enviado(cena, aluno, professor):
     cena.enviar()
     cena.decidir(APROVADA, professor[1])
     decisao = cena.linha(aluno[1])["ultima_decisao"]
-    assert set(decisao) == {"professor_nome", "decisao", "criado_em"}
+    assert set(decisao) == {"professor_nome", "decisao", "observacao", "criado_em"}
 
 
 def test_colega_nao_recebe_o_retorno_da_correcao(client, cena, paciente, aluno, professor, admin, colega):

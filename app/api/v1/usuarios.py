@@ -1,5 +1,8 @@
 from flask import Blueprint
 
+from app.errors import ForbiddenError
+from app.models import PerfilUsuario
+
 from app.api.helpers import responds, validate
 from app.schemas.usuario import (
     UsuarioConviteCreate,
@@ -28,21 +31,29 @@ def me():
     return current_user()
 
 
+def _so_recepcao(perfil) -> None:
+    """A Responsável Técnica trabalha apenas com as contas da Recepção."""
+    if current_user().perfil == PerfilUsuario.RESPONSAVEL_TECNICA and perfil != PerfilUsuario.RECEPCAO:
+        raise ForbiddenError("A Responsável Técnica só pode consultar e criar contas da Recepção.")
+
+
 @bp.get("")
-@auth_required(*permissions.ADMIN)
+@auth_required(*permissions.ADMIN, *permissions.RT)
 @validate(query=UsuarioListQuery)
 @responds(UsuarioOut, many=True)
 def listar(query: UsuarioListQuery):
-    """Lista usuários (filtros: perfil, ativo, busca). ADMIN."""
+    """Lista usuários (filtros: perfil, ativo, busca). ADMIN; a RESPONSAVEL_TECNICA só com perfil=RECEPCAO."""
+    _so_recepcao(query.perfil)
     return service.list(query)
 
 
 @bp.post("")
-@auth_required(*permissions.ADMIN)
+@auth_required(*permissions.ADMIN, *permissions.RT)
 @validate(body=UsuarioCreate)
 @responds(UsuarioOut, status=201)
 def criar(body: UsuarioCreate):
-    """Cria um usuário com qualquer perfil. ADMIN."""
+    """Cria um usuário com qualquer perfil. ADMIN; a RESPONSAVEL_TECNICA só cria contas da Recepção."""
+    _so_recepcao(body.perfil)
     return service.create(body)
 
 

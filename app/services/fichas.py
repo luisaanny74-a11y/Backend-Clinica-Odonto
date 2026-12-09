@@ -53,7 +53,7 @@ class FichaService:
     def _ensure_can_view(user: Usuario, ficha: Ficha) -> None:
         if not access.ficha_visible(user, ficha):
             raise NotFoundError("Ficha não encontrada.")
-        if user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.ADMIN):
+        if access.is_reviewer(user) or user.perfil == PerfilUsuario.ADMIN:
             return
         if user.perfil == PerfilUsuario.ALUNO and (
             ficha.atendimento.aluno_id == user.id or ficha.status == StatusFicha.APROVADA
@@ -69,6 +69,19 @@ class FichaService:
     # --- criação / consulta ------------------------------------------------------------
     def create_semiologia(self, aluno: Usuario, atendimento_id: int) -> Ficha:
         atendimento = access.get_atendimento_owned(aluno, atendimento_id, message="Não autorizado a alterar este atendimento.")
+        self.fichas.lock_prontuario(atendimento.prontuario_id)
+        existente = self.fichas.rascunho_do_aluno(
+            aluno_id=aluno.id, prontuario_id=atendimento.prontuario_id, tipo=TIPO_SEMIOLOGIA
+        )
+        if existente is not None:
+            raise ConflictError(
+                "Você já tem um rascunho de Semiologia deste paciente. Continue o rascunho em Atendimentos.",
+                extra={
+                    "codigo": "RASCUNHO_EXISTENTE",
+                    "atendimento_id": existente.atendimento_id,
+                    "ficha_id": existente.id,
+                },
+            )
         ficha = Ficha(
             atendimento_id=atendimento.id, tipo=TIPO_SEMIOLOGIA, status=StatusFicha.RASCUNHO, versao=1
         )
@@ -149,6 +162,17 @@ class FichaService:
 
         # quem já foi avaliada nunca volta a rascunho (e por isso nunca pode ser excluída)
         destino = StatusFicha.CORRECAO_SOLICITADA if ficha.aprovacoes else StatusFicha.RASCUNHO
+        if destino == StatusFicha.RASCUNHO:
+            self.fichas.lock_prontuario(ficha.atendimento.prontuario_id)
+            outro = self.fichas.rascunho_do_aluno(
+                aluno_id=aluno.id, prontuario_id=ficha.atendimento.prontuario_id,
+                tipo=ficha.tipo, ignorar_ficha_id=ficha.id,
+            )
+            if outro is not None:
+                raise ConflictError(
+                    "Você já tem outro rascunho de Semiologia deste paciente. "
+                    "Envie ou exclua esse rascunho antes de cancelar o envio."
+                )
         if destino == StatusFicha.CORRECAO_SOLICITADA:
             envios = self.fichas.envios_for_update(ficha.id)
             ficha.versao = max(1, ficha.versao - 1)  # desfaz o aumento feito no reenvio

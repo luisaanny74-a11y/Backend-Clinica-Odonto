@@ -27,6 +27,28 @@ class FichaRepository(BaseRepository[Ficha]):
             stmt = stmt.where(Ficha.status == status)
         return list(db.session.scalars(stmt))
 
+    def rascunho_do_aluno(self, *, aluno_id: int, prontuario_id: int, tipo: str,
+                          ignorar_ficha_id: int | None = None) -> Ficha | None:
+        """Outra ficha em rascunho do mesmo tipo, do mesmo aluno, no mesmo prontuário."""
+        stmt = (
+            select(Ficha)
+            .join(Atendimento, Atendimento.id == Ficha.atendimento_id)
+            .where(
+                Atendimento.aluno_id == aluno_id,
+                Atendimento.prontuario_id == prontuario_id,
+                Ficha.tipo == tipo,
+                Ficha.status == StatusFicha.RASCUNHO,
+            )
+            .order_by(Ficha.id.desc())
+        )
+        if ignorar_ficha_id is not None:
+            stmt = stmt.where(Ficha.id != ignorar_ficha_id)
+        return db.session.scalars(stmt).first()
+
+    def lock_prontuario(self, prontuario_id: int) -> None:
+        """Duas criações simultâneas no mesmo prontuário esperam uma pela outra."""
+        db.session.execute(select(Prontuario.id).where(Prontuario.id == prontuario_id).with_for_update())
+
     def get_for_update(self, ficha_id: int) -> Ficha | None:
         """Trava a ficha até o commit e relê o estado atual: só uma ação por vez."""
         return db.session.scalar(

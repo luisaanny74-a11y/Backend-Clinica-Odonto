@@ -135,10 +135,10 @@ def test_unica_conta_de_teste_e_a_da_coordenadora():
 
 
 def test_bootstrap_cria_contas_que_conseguem_logar(app, client):
-    from app.bootstrap import ensure_recepcao_profile
+    from app.bootstrap import ensure_perfil_enum
     from app.extensions import db
     with app.app_context():
         seeds.seed_test_users()
-        assert ensure_recepcao_profile() is False  # SQLite: nada a fazer
+        assert ensure_perfil_enum() is False  # SQLite: nada a fazer
     for email, senha, _ in [(u[1], u[2], u[4]) for u in seeds.TEST_USERS]:
         assert client.post("/api/v1/auth/login", json={"email": email, "senha": senha}).status_code == 200

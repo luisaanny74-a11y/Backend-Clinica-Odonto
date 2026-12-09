@@ -125,9 +125,9 @@ def test_rascunho_novo_nao_esconde_a_ficha_aprovada(client, cena, aluno, profess
 def test_situacao_de_cada_marca(client, cena, aluno, outro_aluno, professor, admin, passos, situacao):
     hp = professor[1]
     aid, outro = cena.atendimento(), cena.atendimento()
+    cena.ficha(outro, "enviar", "APROVADA", professor=hp)  # antes: só pode haver um rascunho por paciente
     if passos is not None:
         cena.ficha(aid, *passos, professor=hp)
-    cena.ficha(outro, "enviar", "APROVADA", professor=hp)
 
     def situacoes(h):
         r = client.get(f"/api/v1/prontuarios/{cena.prontuario}/odontograma", headers=h).json["registros"]
@@ -193,10 +193,10 @@ def test_correcao_zera_vitais_e_encaminhamento_so_do_dono(client, cena, aluno, o
 )
 def test_relatos_no_prontuario(client, cena, aluno, outro_aluno, professor, admin, passos, colega_ve, professor_ve):
     hp = professor[1]
+    vazia = cena.ficha(cena.atendimento(), "enviar")  # antes: só pode haver um rascunho por paciente
     fid = cena.ficha(cena.atendimento())
     texto = {"medicamentos_alergias": " Alergia a dipirona "}
     assert client.patch(f"{F}/{fid}", json=texto, headers=aluno[1]).status_code == 200
-    vazia = cena.ficha(cena.atendimento())
     for passo in passos:
         if passo == "enviar":
             assert client.patch(f"{F}/{fid}/submeter", headers=aluno[1]).status_code == 200
@@ -221,6 +221,7 @@ def test_relatos_do_mais_novo_para_o_mais_antigo(client, cena, aluno, professor)
         fid = cena.ficha(cena.atendimento())
         corpo = {"medicamentos_alergias": texto}
         assert client.patch(f"{F}/{fid}", json=corpo, headers=aluno[1]).status_code == 200
+        assert client.patch(f"{F}/{fid}/submeter", headers=aluno[1]).status_code == 200
         fichas.append(fid)
     url = f"/api/v1/pacientes/{cena.paciente_id}/prontuario"
     assert [r["texto"] for r in client.get(url, headers=aluno[1]).json["relatos"]] == ["Nova", "Antiga"]

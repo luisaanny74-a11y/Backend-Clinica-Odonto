@@ -14,6 +14,15 @@ from app.services._utils import apply_changes, field_error
 from app.utils.validators import is_valid_cpf, only_digits
 
 
+SEXOS = ("Feminino", "Masculino", "Outro")
+
+
+def _check_sexo(valor: str | None, atual: str | None = None) -> None:
+    """Só os três valores; um valor antigo reenviado sem mudança não é recusado."""
+    if valor and valor != atual and valor not in SEXOS:
+        raise field_error("sexo", "Escolha Feminino, Masculino ou Outro.")
+
+
 class PacienteService:
     def __init__(self, pacientes=None, prontuarios=None):
         self.pacientes = pacientes or PacienteRepository()
@@ -47,6 +56,7 @@ class PacienteService:
 
     def create(self, data: PacienteCreate) -> dict:
         self._check_cpf_rules(data.cpf)
+        _check_sexo(data.sexo)
         self._ensure_cpf_available(data.cpf)
 
         paciente = Paciente(**data.model_dump())
@@ -66,6 +76,8 @@ class PacienteService:
         if "cpf" in changes:
             self._check_cpf_rules(changes["cpf"])
             self._ensure_cpf_available(changes["cpf"], ignore_id=paciente.id)
+        if "sexo" in changes:
+            _check_sexo(changes["sexo"], paciente.sexo)
         apply_changes(paciente, changes, non_nullable=("nome_completo",))
         database.commit("CPF já cadastrado no sistema.")
         return paciente

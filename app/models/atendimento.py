@@ -81,6 +81,10 @@ class Atendimento(db.Model):
         return self.aluno.nome if self.aluno is not None else None
 
     @property
+    def aluno_ativo(self) -> bool | None:
+        return self.aluno.ativo if self.aluno is not None else None
+
+    @property
     def paciente_id(self) -> int | None:
         return self.prontuario.paciente_id if self.prontuario is not None else None
 

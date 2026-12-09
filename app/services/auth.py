@@ -8,11 +8,11 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
-from markupsafe import escape
 
 from app import database
 from app.errors import BadRequestError, ConflictError, ForbiddenError, UnauthorizedError
-from app.integrations.mail import MailError, MailMessage, send_mail
+from app.integrations import email_templates
+from app.integrations.mail import MailError, send_mail
 from app.models import PerfilUsuario, RecuperacaoSenha, TokenRevogado, Usuario
 from app.repositories.usuarios import RecuperacaoSenhaRepository, TokenRevogadoRepository, UsuarioRepository
 from app.schemas.auth import LoginIn, RecuperarSenhaIn, RedefinirSenhaIn, RegistroIn
@@ -115,23 +115,8 @@ class AuthService:
         )
         database.commit()
 
-        message = MailMessage(
-            to=usuario.email,
-            subject="Recuperação de senha - Odonto UNINASSAU",
-            text=(
-                f"Olá, {usuario.nome}.\n\n"
-                f"Seu código para redefinir a senha é: {code}\n"
-                f"Ele vale por {minutes} minutos e só pode ser usado uma vez.\n\n"
-                "Se você não pediu a recuperação, ignore esta mensagem."
-            ),
-            html=(
-                f"<div style='font-family:Arial,sans-serif;max-width:480px'>"
-                f"<h2 style='color:#4B16D1'>Recuperação de senha</h2>"
-                f"<p>Olá, {escape(usuario.nome)}.</p><p>Seu código para redefinir a senha é:</p>"
-                f"<p style='font-size:32px;letter-spacing:8px;font-weight:bold'>{code}</p>"
-                f"<p>Ele vale por {minutes} minutos e só pode ser usado uma vez.</p>"
-                f"<p style='color:#666'>Se você não pediu a recuperação, ignore esta mensagem.</p></div>"
-            ),
+        message = email_templates.recuperacao_senha(
+            nome=usuario.nome, email=usuario.email, codigo=code, minutos=minutes
         )
         try:
             send_mail(message)
