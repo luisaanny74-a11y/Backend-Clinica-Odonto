@@ -52,6 +52,7 @@ class FichaAlunoOut(OutputSchema):
     id: int
     nome: str
     matricula: str | None = None
+    ativo: bool | None = None
 
 
 class UltimaDecisaoOut(OutputSchema):
@@ -59,6 +60,7 @@ class UltimaDecisaoOut(OutputSchema):
 
     professor_nome: str | None = None
     decisao: DecisaoAprovacao
+    observacao: str | None = None
     criado_em: datetime
 
 

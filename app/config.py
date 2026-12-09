@@ -60,6 +60,10 @@ class BaseConfig:
     BCRYPT_ROUNDS = _int("BCRYPT_ROUNDS", 12)
     CORS_ORIGINS = [o.strip() for o in _env("CORS_ORIGINS", "*").split(",") if o.strip()]
 
+    # --- Documentos do prontuário (guardados no banco: o TiDB limita cada registro a ~6 MB) ---
+    DOCUMENT_MAX_BYTES = _int("DOCUMENT_MAX_BYTES", 5 * 1024 * 1024)
+    MAX_CONTENT_LENGTH = DOCUMENT_MAX_BYTES + 1024 * 1024  # o arquivo + os campos do formulário
+
     # --- Regras de negócio ---
     SEED_TEST_USERS = _bool("SEED_TEST_USERS", False)
     SELF_REGISTRATION_ENABLED = _bool("SELF_REGISTRATION_ENABLED", True)

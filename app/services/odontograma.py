@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app import database
 from app.errors import BadRequestError, NotFoundError
-from app.models import Odontograma, OdontogramaRegistro, PerfilUsuario, Usuario
+from app.models import Odontograma, OdontogramaRegistro, Usuario
 from app.repositories.odontograma import (
     CondicaoOdontologicaRepository,
     OdontogramaRepository,
@@ -45,7 +45,7 @@ class OdontogramaService:
             return {"id": None, "prontuario_id": prontuario_id, "criado_em": None, "registros": []}
         situacoes = self.registros.situacoes(prontuario_id)
         registros = odontograma.registros
-        if user.perfil == PerfilUsuario.PROFESSOR:  # sem as marcações de rascunhos
+        if access.is_reviewer(user):  # sem as marcações de rascunhos
             registros = [r for r in registros if r.atendimento_id in situacoes]
         return {
             "id": odontograma.id,

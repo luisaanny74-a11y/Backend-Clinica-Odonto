@@ -165,10 +165,10 @@ def test_dashboard_indicadores_por_aluno_e_professor(client, admin, aluno, profe
         return atendimento, client.post(f"{atendimentos}/{atendimento['id']}/fichas/semiologia", headers=ha).json
 
     at1, f1 = nova_ficha()  # será aprovada
+    client.patch(f"{fichas}/{f1['id']}/submeter", headers=ha)
     _, f2 = nova_ficha()    # correção solicitada
-    nova_ficha()            # rascunho
-    for ficha in (f1, f2):
-        client.patch(f"{fichas}/{ficha['id']}/submeter", headers=ha)
+    client.patch(f"{fichas}/{f2['id']}/submeter", headers=ha)
+    nova_ficha()            # rascunho (só pode haver um por paciente)
     client.post(f"{fichas}/{f1['id']}/aprovacoes", json={"decisao": "APROVADA"}, headers=hp)
     client.post(f"{fichas}/{f2['id']}/aprovacoes",
                 json={"decisao": "CORRECAO_SOLICITADA", "observacao": "Revisar"}, headers=hp)

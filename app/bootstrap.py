@@ -6,7 +6,8 @@ Passos (todos idempotentes — pode rodar quantas vezes quiser):
   1. cria o banco `MYSQL_DB` se ele não existir (somente MySQL/MariaDB);
   2. aplica as migrações (`flask db upgrade`); bancos antigos sem `alembic_version`
      recebem o carimbo da versão correta antes;
-  3. garante o perfil RECEPCAO no ENUM de `usuarios.perfil` (bancos legados);
+  3. garante todos os perfis (inclusive RECEPCAO e RESPONSAVEL_TECNICA) no ENUM de `usuarios.perfil`
+     (bancos criados antes deles);
   4. cria Semiologia, catálogos e — fora de produção — as contas de teste.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ from sqlalchemy.engine import URL, make_url
 
 from app import seeds
 from app.extensions import db
+from app.models import PerfilUsuario
 
 logger = logging.getLogger(__name__)
 
@@ -68,16 +70,21 @@ def migrate_schema() -> str:
     return note
 
 
-def ensure_recepcao_profile() -> bool:
-    """Bancos criados antes do perfil RECEPCAO têm o ENUM sem ele (o seed falharia)."""
+def ensure_perfil_enum() -> bool:
+    """Bancos criados antes de um perfil novo têm o ENUM sem ele (o cadastro falharia).
+
+    Só acrescenta os valores que faltam, mantendo os que já existem. Retorna True se alterou.
+    """
     if db.engine.dialect.name not in ("mysql", "mariadb"):
         return False
     row = db.session.execute(text("SHOW COLUMNS FROM usuarios LIKE 'perfil'")).first()
-    if row is None or "RECEPCAO" in str(row[1]).upper():
+    if row is None:
         return False
-    db.session.execute(
-        text("ALTER TABLE usuarios MODIFY COLUMN perfil ENUM('ALUNO','PROFESSOR','ADMIN','RECEPCAO') NOT NULL")
-    )
+    atual = str(row[1]).upper()
+    if all(f"'{perfil.value}'" in atual for perfil in PerfilUsuario):
+        return False
+    valores = ",".join(f"'{perfil.value}'" for perfil in PerfilUsuario)
+    db.session.execute(text(f"ALTER TABLE usuarios MODIFY COLUMN perfil ENUM({valores}) NOT NULL"))
     db.session.commit()
     return True
 
@@ -94,8 +101,8 @@ def bootstrap(app: Flask, *, test_users: bool | None = None, echo=print) -> None
         if ensure_database(app):
             echo("✔ Banco de dados criado.")
         echo(f"✔ Esquema: {migrate_schema()}.")
-        if ensure_recepcao_profile():
-            echo("✔ Perfil RECEPCAO adicionado ao banco legado.")
+        if ensure_perfil_enum():
+            echo("✔ Perfis novos adicionados ao ENUM de `usuarios.perfil`.")
         echo(f"✔ Especialidade Semiologia criada: {seeds.seed_initial_specialty()}")
         echo(f"✔ Itens de catálogo criados: {seeds.seed_catalogs()}")
         echo(f"✔ Prontuários legados criados: {seeds.ensure_patient_records()}")

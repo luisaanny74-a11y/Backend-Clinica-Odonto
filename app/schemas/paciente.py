@@ -114,6 +114,7 @@ class ProntuarioAtendimentoOut(OutputSchema):
     especialidade_nome: str | None = None
     aluno_id: int
     aluno_nome: str | None = None
+    aluno_ativo: bool | None = None
     iniciado_em: datetime
     finalizado_em: datetime | None = None
     ficha_id: int | None = None

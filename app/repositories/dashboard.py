@@ -11,10 +11,10 @@ from app.models import Aprovacao, Atendimento, DecisaoAprovacao, Ficha, PerfilUs
 
 class DashboardRepository:
     @staticmethod
-    def _usuarios_ativos(perfil: PerfilUsuario) -> list[Usuario]:
+    def _usuarios_ativos(*perfis: PerfilUsuario) -> list[Usuario]:
         stmt = (
             select(Usuario)
-            .where(Usuario.perfil == perfil, Usuario.ativo.is_(True))
+            .where(Usuario.perfil.in_(perfis), Usuario.ativo.is_(True))
             .order_by(Usuario.nome, Usuario.id)
         )
         return list(db.session.scalars(stmt))
@@ -23,7 +23,8 @@ class DashboardRepository:
         return self._usuarios_ativos(PerfilUsuario.ALUNO)
 
     def professores(self) -> list[Usuario]:
-        return self._usuarios_ativos(PerfilUsuario.PROFESSOR)
+        """Quem revisa fichas: professores e Responsável Técnica."""
+        return self._usuarios_ativos(PerfilUsuario.PROFESSOR, PerfilUsuario.RESPONSAVEL_TECNICA)
 
     @staticmethod
     def atendimentos_por_aluno(desde: datetime | None = None) -> dict[int, dict]:

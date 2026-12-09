@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from app.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.models import Atendimento, Ficha, PerfilUsuario, StatusFicha, Usuario
 from app.repositories.atendimentos import AtendimentoRepository
@@ -16,6 +18,16 @@ from app.services import ficha_workflow as workflow
 
 _fichas = FichaRepository()
 _atendimentos = AtendimentoRepository()
+
+
+def _sem_observacao(decisao):
+    """A decisão do professor sem o comentário: o colega só vê quem aprovou."""
+    if decisao is None:
+        return None
+    return SimpleNamespace(
+        professor_nome=decisao.professor_nome, decisao=decisao.decisao,
+        observacao=None, criado_em=decisao.criado_em,
+    )
 
 
 class _SemRascunhos:
@@ -39,6 +51,15 @@ class FichaDeOutroAluno:
     def __init__(self, ficha: Ficha):
         self._ficha = ficha
 
+    @property
+    def ultima_decisao(self):
+        return _sem_observacao(self._ficha.ultima_decisao)
+
+    @property
+    def aluno(self):
+        aluno = self._ficha.aluno
+        return SimpleNamespace(id=aluno.id, nome=aluno.nome, matricula=aluno.matricula, ativo=None)
+
     def __getattr__(self, name: str):
         return getattr(self._ficha, name)
 
@@ -48,6 +69,7 @@ class _DeOutroAluno:
 
     observacao_correcao = None
     reabertura = None
+    aluno_ativo = None
 
     def __init__(self, atendimento: Atendimento):
         self._atendimento = atendimento
@@ -55,14 +77,19 @@ class _DeOutroAluno:
     @property
     def ultima_decisao(self):
         aprovada = self._atendimento.status == StatusFicha.APROVADA
-        return self._atendimento.ultima_decisao if aprovada else None
+        return _sem_observacao(self._atendimento.ultima_decisao) if aprovada else None
 
     def __getattr__(self, name: str):
         return getattr(self._atendimento, name)
 
 
+def is_reviewer(user: Usuario) -> bool:
+    """Quem revisa fichas: o professor e a Responsável Técnica (nenhum dos dois vê rascunhos)."""
+    return user.perfil in (PerfilUsuario.PROFESSOR, PerfilUsuario.RESPONSAVEL_TECNICA)
+
+
 def ficha_visible(user: Usuario, ficha: Ficha) -> bool:
-    return user.perfil != PerfilUsuario.PROFESSOR or ficha.status != StatusFicha.RASCUNHO
+    return not is_reviewer(user) or ficha.status != StatusFicha.RASCUNHO
 
 
 def ficha_readable(user: Usuario, ficha: Ficha) -> bool:
@@ -73,14 +100,14 @@ def ficha_readable(user: Usuario, ficha: Ficha) -> bool:
 
 
 def visible_atendimentos(user: Usuario, atendimentos: list[Atendimento]) -> list:
-    """Aluno: os próprios e, dos colegas, só os aprovados. Professor: sem rascunhos."""
+    """Aluno: os próprios e, dos colegas, só os aprovados. Professor e Responsável Técnica: sem rascunhos."""
     if user.perfil == PerfilUsuario.ALUNO:
         return [
             item if item.aluno_id == user.id else _DeOutroAluno(item)
             for item in atendimentos
             if item.aluno_id == user.id or item.status == StatusFicha.APROVADA
         ]
-    if user.perfil != PerfilUsuario.PROFESSOR:
+    if not is_reviewer(user):
         return atendimentos
     return [item for item in map(_SemRascunhos, atendimentos) if item.fichas]
 

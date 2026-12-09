@@ -41,6 +41,9 @@ class UsuarioService:
     def get(self, usuario_id: int) -> Usuario:
         return self._get(usuario_id)
 
+    def list_active_students(self) -> list[Usuario]:
+        return self.usuarios.list(perfil=PerfilUsuario.ALUNO, ativo=True)
+
     # --- escrita (ADMIN) ----------------------------------------------------------
     def create(self, data: UsuarioCreate) -> Usuario:
         self._ensure_unique(email=data.email, matricula=data.matricula)

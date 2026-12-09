@@ -7,9 +7,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.errors import describe_db_error
 from app.extensions import db
 from app.models import Usuario
-from app.api.v1 import atendimentos, auth, catalogos, dashboard, especialidades, fichas, odontograma, pacientes, usuarios
+from app.api.v1 import (
+    alunos, atendimentos, auth, catalogos, dashboard, especialidades, documentos, fichas, odontograma, pacientes, usuarios,
+)
 
-_BLUEPRINTS = (auth, usuarios, pacientes, especialidades, atendimentos, fichas, odontograma, catalogos, dashboard)
+_BLUEPRINTS = (
+    auth, usuarios, alunos, pacientes, especialidades, atendimentos, fichas, odontograma, documentos, catalogos, dashboard,
+)
 
 
 def register_blueprints(app: Flask) -> None:

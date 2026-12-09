@@ -25,6 +25,7 @@ class AtendimentoOut(OutputSchema):
     especialidade_id: int
     aluno_id: int
     aluno_nome: str | None = None
+    aluno_ativo: bool | None = None
     paciente_id: int | None = None
     paciente_nome: str | None = None
     iniciado_em: datetime

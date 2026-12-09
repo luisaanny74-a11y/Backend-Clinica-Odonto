@@ -48,6 +48,7 @@ class DashboardService:
         return {
             "id": professor.id,
             "nome": professor.nome,
+            "perfil": professor.perfil,
             "avaliacoes_total": resumo.get("total", 0),
             "fichas_aprovadas": resumo.get("aprovadas", 0),
             "correcoes_solicitadas": resumo.get("correcoes", 0),

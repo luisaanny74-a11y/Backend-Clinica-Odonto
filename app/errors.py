@@ -18,13 +18,17 @@ class AppError(Exception):
     status_code = 400
     default_message = "Requisição inválida."
 
-    def __init__(self, message: str | None = None, *, errors: list[dict] | None = None):
+    def __init__(self, message: str | None = None, *, errors: list[dict] | None = None,
+                 extra: dict | None = None):
         self.message = message or self.default_message
         self.errors = errors
+        self.extra = extra
         super().__init__(self.message)
 
     def to_dict(self) -> dict:
         body: dict = {"detail": self.message}
+        if self.extra:
+            body.update(self.extra)
         if self.errors:
             body["errors"] = self.errors
         return body
@@ -53,6 +57,16 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     status_code = 409
     default_message = "Conflito com o estado atual do recurso."
+
+
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    default_message = "Arquivo grande demais."
+
+
+class UnsupportedMediaTypeError(AppError):
+    status_code = 415
+    default_message = "Formato de arquivo não aceito."
 
 
 class UnprocessableError(AppError):
@@ -107,7 +121,7 @@ _HTTP_MESSAGES = {
     403: "Usuário sem permissão para executar esta ação.",
     404: "Recurso não encontrado.",
     405: "Método HTTP não permitido para este recurso.",
-    413: "Corpo da requisição grande demais.",
+    413: "Arquivo grande demais. O limite é 5 MB.",
     415: "Tipo de conteúdo não suportado. Envie JSON.",
 }
 
