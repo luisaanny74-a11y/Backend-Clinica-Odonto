@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator
 
-from app.models.enums import FaceDente
+from app.models.enums import AcaoEventoOdontograma, FaceDente, TipoRegistroOdontograma
 from app.schemas.common import InputSchema, OptStr, OutputSchema
 from app.utils.validators import is_valid_tooth
 
@@ -34,6 +34,23 @@ class RegistroUpdate(InputSchema):
     _validate_tooth = field_validator("numero_dente")(_check_tooth)
 
 
+Motivo = Annotated[str, StringConstraints(min_length=10, max_length=500)]
+
+
+class RegistroSubstituir(InputSchema):
+    """Alterar uma condição aprovada. O dente é sempre o da marca aprovada."""
+
+    numero_dente: int | None = None  # aceito (o app envia) mas ignorado
+    face: FaceDente | None = None
+    condicao_id: int | None = Field(default=None, ge=1)
+    observacao: OptStr = None
+    motivo: Motivo
+
+
+class RegistroRemocao(InputSchema):
+    motivo: Motivo
+
+
 class RegistroOut(OutputSchema):
     id: int
     odontograma_id: int
@@ -44,6 +61,9 @@ class RegistroOut(OutputSchema):
     observacao: str | None = None
     registrado_por: int
     registrado_em: datetime
+    tipo: TipoRegistroOdontograma = TipoRegistroOdontograma.MARCA
+    substitui_id: int | None = None
+    motivo: str | None = None
 
 
 class RegistroDoProntuarioOut(RegistroOut):
@@ -63,3 +83,25 @@ class CondicaoOdontologicaOut(OutputSchema):
     codigo: str
     nome: str
     ativo: bool
+
+
+class MarcaSnapshot(OutputSchema):
+    numero_dente: int
+    face: str
+    condicao_id: int
+    observacao: str | None = None
+
+
+class EventoOdontogramaOut(OutputSchema):
+    registro_id: int
+    atendimento_id: int
+    acao: AcaoEventoOdontograma
+    antes: MarcaSnapshot | None = None
+    depois: MarcaSnapshot | None = None
+    usuario_id: int
+    usuario_nome: str | None = None
+    criado_em: datetime
+
+
+class HistoricoOdontogramaOut(OutputSchema):
+    eventos: list[EventoOdontogramaOut]

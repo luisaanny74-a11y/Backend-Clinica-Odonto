@@ -3,7 +3,11 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.extensions import db
-from app.models import Atendimento, CondicaoOdontologica, Ficha, Odontograma, OdontogramaRegistro, StatusFicha
+from sqlalchemy.orm import selectinload
+
+from app.models import (
+    Atendimento, CondicaoOdontologica, Ficha, Odontograma, OdontogramaEvento, OdontogramaRegistro, StatusFicha,
+)
 from app.repositories.base import BaseRepository
 
 
@@ -43,10 +47,38 @@ class RegistroOdontogramaRepository(BaseRepository[OdontogramaRegistro]):
                 situacoes.setdefault(atendimento_id, "EM_REVISAO")
         return situacoes
 
+    def get_do_prontuario(self, prontuario_id: int, registro_id: int) -> OdontogramaRegistro | None:
+        return db.session.scalar(
+            select(OdontogramaRegistro)
+            .join(Odontograma, Odontograma.id == OdontogramaRegistro.odontograma_id)
+            .where(OdontogramaRegistro.id == registro_id, Odontograma.prontuario_id == prontuario_id)
+        )
+
+    def mudancas_de(self, registro_id: int) -> list[OdontogramaRegistro]:
+        """Registros que alteram ou removem esta marca (em qualquer atendimento)."""
+        return list(
+            db.session.scalars(select(OdontogramaRegistro).where(OdontogramaRegistro.substitui_id == registro_id))
+        )
+
     def get_of_atendimento(self, atendimento_id: int, registro_id: int) -> OdontogramaRegistro | None:
         return db.session.scalar(
             select(OdontogramaRegistro).where(
                 OdontogramaRegistro.id == registro_id, OdontogramaRegistro.atendimento_id == atendimento_id
+            )
+        )
+
+
+class EventoOdontogramaRepository(BaseRepository[OdontogramaEvento]):
+    model = OdontogramaEvento
+
+    def list_by_odontograma(self, odontograma_id: int) -> list[OdontogramaEvento]:
+        """Do mais antigo para o mais novo."""
+        return list(
+            db.session.scalars(
+                select(OdontogramaEvento)
+                .where(OdontogramaEvento.odontograma_id == odontograma_id)
+                .options(selectinload(OdontogramaEvento.usuario))
+                .order_by(OdontogramaEvento.id)
             )
         )
 
