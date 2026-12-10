@@ -30,6 +30,17 @@ class TipoAlergia(str, enum.Enum):
     OUTRA = "OUTRA"
 
 
+class TipoRegistroOdontograma(str, enum.Enum):
+    MARCA = "MARCA"
+    REMOCAO = "REMOCAO"
+
+
+class AcaoEventoOdontograma(str, enum.Enum):
+    CRIADA = "CRIADA"
+    EDITADA = "EDITADA"
+    EXCLUIDA = "EXCLUIDA"
+
+
 class FaceDente(str, enum.Enum):
     VESTIBULAR = "VESTIBULAR"
     LINGUAL = "LINGUAL"
