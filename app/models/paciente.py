@@ -1,5 +1,6 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
+from sqlalchemy.orm import deferred, relationship
 
 from app.extensions import db
 from app.models.enums import TipoAlergia
@@ -11,6 +12,9 @@ class Paciente(db.Model):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     nome_completo = Column(String(150), nullable=False)
+    nome_social = Column(String(150), nullable=True)
+    pronomes = Column(String(30), nullable=True)
+    pronomes_outro = Column(String(60), nullable=True)
     cpf = Column(String(11), unique=True, nullable=True, index=True)
     rg = Column(String(30), nullable=True)
     data_nascimento = Column(Date, nullable=True)
@@ -40,9 +44,41 @@ class Paciente(db.Model):
         "PacienteCondicaoMedica", back_populates="paciente", cascade="all, delete-orphan"
     )
 
+    foto = relationship("PacienteFoto", back_populates="paciente", uselist=False, cascade="all, delete-orphan")
+
     @property
     def prontuario_id(self):
         return self.prontuario.id if self.prontuario is not None else None
+
+    @property
+    def nome_exibicao(self) -> str:
+        """Nome social em destaque quando houver; o nome civil continua registrado."""
+        return self.nome_social or self.nome_completo
+
+    @property
+    def tem_foto(self) -> bool:
+        return self.foto is not None
+
+    @property
+    def foto_atualizada_em(self):
+        return self.foto.atualizada_em if self.foto is not None else None
+
+
+class PacienteFoto(db.Model):
+    """Foto de perfil do paciente (câmera ou upload). O arquivo é carregado só ao baixar."""
+
+    __tablename__ = "paciente_fotos"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    paciente_id = Column(Integer, ForeignKey("pacientes.id", ondelete="CASCADE"), nullable=False, unique=True)
+    mime_type = Column(String(100), nullable=False)
+    tamanho = Column(Integer, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    conteudo = deferred(Column(LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), nullable=False))
+    enviado_por_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    atualizada_em = Column(DateTime, nullable=False, default=utcnow)
+
+    paciente = relationship("Paciente", back_populates="foto")
 
 
 class Prontuario(db.Model):

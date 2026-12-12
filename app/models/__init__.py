@@ -13,6 +13,7 @@ from app.models.paciente import (
     MedicamentoPaciente,
     PacienteCondicaoMedica,
     Paciente,
+    PacienteFoto,
     Prontuario,
 )
 from app.models.usuario import ConviteAtivacao, RecuperacaoSenha, TokenRevogado, Usuario
@@ -21,6 +22,6 @@ __all__ = [
     "AcaoEventoOdontograma", "Alergia", "Aprovacao", "Atendimento", "CondicaoMedica", "CondicaoOdontologica", "ConviteAtivacao",
     "DecisaoAprovacao", "DocumentoProntuario", "Especialidade", "FaceDente", "Ficha", "FichaSemiologia",
     "HistoricoStatusFicha", "MedicamentoPaciente", "Odontograma", "OdontogramaEvento", "OdontogramaRegistro",
-    "Paciente", "PacienteCondicaoMedica", "PerfilUsuario", "Prontuario",
+    "Paciente", "PacienteCondicaoMedica", "PacienteFoto", "PerfilUsuario", "Prontuario",
     "RecuperacaoSenha", "SinaisVitais", "StatusFicha", "TipoAlergia", "TipoDocumento", "TipoRegistroOdontograma", "TokenRevogado", "Usuario",
 ]

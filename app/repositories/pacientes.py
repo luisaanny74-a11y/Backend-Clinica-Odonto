@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import selectinload, undefer
 
 from app.extensions import db
 from app.models import (
@@ -9,6 +9,7 @@ from app.models import (
     Aprovacao,
     Atendimento,
     CondicaoMedica,
+    PacienteFoto,
     Ficha,
     MedicamentoPaciente,
     Paciente,
@@ -30,15 +31,24 @@ class PacienteRepository(BaseRepository[Paciente]):
         return db.session.scalar(select(Paciente).where(Paciente.cpf == cpf))
 
     def search(self, *, busca: str | None = None, cpf: str | None = None) -> list[Paciente]:
-        stmt = select(Paciente).options(selectinload(Paciente.prontuario)).order_by(Paciente.nome_completo, Paciente.id)
+        stmt = select(Paciente).options(selectinload(Paciente.prontuario), selectinload(Paciente.foto)).order_by(Paciente.nome_completo, Paciente.id)
         if cpf:
             stmt = stmt.where(Paciente.cpf == cpf)
         elif busca:
-            filtro = Paciente.nome_completo.ilike(f"%{busca}%")
+            filtro = Paciente.nome_completo.ilike(f"%{busca}%") | Paciente.nome_social.ilike(f"%{busca}%")
             if busca.isascii() and busca.isdigit():  # código do prontuário (ex.: 000012)
                 filtro = filtro | Paciente.prontuario.has(Prontuario.id == int(busca))
             stmt = stmt.where(filtro)
         return list(db.session.scalars(stmt))
+
+    def get_foto(self, paciente_id: int):
+        return db.session.scalar(
+            select(PacienteFoto).where(PacienteFoto.paciente_id == paciente_id).options(undefer(PacienteFoto.conteudo))
+        )
+
+    def add_foto(self, foto):
+        db.session.add(foto)
+        return foto
 
     def list_without_prontuario(self) -> list[Paciente]:
         return list(
