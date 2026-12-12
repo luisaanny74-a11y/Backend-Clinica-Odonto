@@ -62,6 +62,7 @@ class BaseConfig:
 
     # --- Documentos do prontuário (guardados no banco: o TiDB limita cada registro a ~6 MB) ---
     DOCUMENT_MAX_BYTES = _int("DOCUMENT_MAX_BYTES", 5 * 1024 * 1024)
+    PHOTO_MAX_BYTES = _int("PHOTO_MAX_BYTES", 2 * 1024 * 1024)
     MAX_CONTENT_LENGTH = DOCUMENT_MAX_BYTES + 1024 * 1024  # o arquivo + os campos do formulário
 
     # --- Regras de negócio ---

@@ -19,14 +19,14 @@ def nova(client, aluno, paciente, especialidade_id):
 
 
 # --- 2.1 sexo ---------------------------------------------------------------------
-def test_sexo_aceita_so_os_tres_valores(client, aluno):
+def test_sexo_aceita_so_feminino_e_masculino(client, aluno):
     h = aluno[1]
-    for sexo in ("Feminino", "Masculino", "Outro", None, ""):
+    for sexo in ("Feminino", "Masculino", None, ""):
         r = client.post(P, json={"nome_completo": "Paciente Teste", "sexo": sexo}, headers=h)
         assert r.status_code == 201, (sexo, r.json)
     r = client.post(P, json={"nome_completo": "Paciente Teste", "sexo": "fem"}, headers=h)
     assert r.status_code == 422
-    assert r.json["errors"][0] == {"campo": "sexo", "mensagem": "Escolha Feminino, Masculino ou Outro."}
+    assert r.json["errors"][0] == {"campo": "sexo", "mensagem": "Escolha Feminino ou Masculino."}
 
 
 def test_sexo_antigo_reenviado_sem_mudar_nao_e_recusado(client, app, aluno, paciente):
@@ -41,6 +41,19 @@ def test_sexo_antigo_reenviado_sem_mudar_nao_e_recusado(client, app, aluno, paci
     r = client.put(url, json={"nome_completo": "Maria Oliveira", "sexo": "fem"}, headers=h)
     assert r.status_code == 422
     assert client.put(url, json={"nome_completo": "Maria Oliveira", "sexo": "Feminino"}, headers=h).status_code == 200
+
+
+def test_outro_antigo_continua_valendo_mas_nao_se_escolhe_mais(client, app, aluno, paciente):
+    from app.extensions import db
+    from app.models import Paciente
+
+    with app.app_context():
+        db.session.get(Paciente, paciente["paciente_id"]).sexo = "Outro"
+        db.session.commit()
+    url, h = f"{P}/{paciente['paciente_id']}", aluno[1]
+    assert client.put(url, json={"nome_completo": "Maria Oliveira", "sexo": "Outro"}, headers=h).status_code == 200
+    assert client.get(url, headers=h).json["sexo"] == "Outro"
+    assert client.post(P, json={"nome_completo": "Paciente Novo", "sexo": "Outro"}, headers=h).status_code == 422
 
 
 # --- 2.3 comentário ao aprovar ------------------------------------------------------

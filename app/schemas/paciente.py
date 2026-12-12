@@ -47,6 +47,9 @@ Uf = Annotated[str | None, BeforeValidator(empty_to_none), AfterValidator(_norma
 
 class PacienteCreate(InputSchema):
     nome_completo: str = Field(min_length=3, max_length=150)
+    nome_social: OptStr = Field(default=None, max_length=150)
+    pronomes: OptStr = Field(default=None, max_length=30)
+    pronomes_outro: OptStr = Field(default=None, max_length=60)
     cpf: Cpf = None
     rg: OptStr = Field(default=None, max_length=30)
     data_nascimento: date | None = None
@@ -76,6 +79,13 @@ class PacienteUpdate(PacienteCreate):
     nome_completo: str | None = Field(default=None, min_length=3, max_length=150)
 
 
+class FotoOut(OutputSchema):
+    paciente_id: int
+    mime_type: str
+    tamanho: int
+    atualizada_em: datetime
+
+
 class PacienteListQuery(InputSchema):
     busca: str | None = None
     cpf: str | None = None
@@ -91,6 +101,12 @@ class PacienteOut(OutputSchema):
     id: int
     prontuario_id: int | None = None
     nome_completo: str
+    nome_social: str | None = None
+    pronomes: str | None = None
+    pronomes_outro: str | None = None
+    nome_exibicao: str | None = None
+    tem_foto: bool = False
+    foto_atualizada_em: datetime | None = None
     cpf: str | None = None
     rg: str | None = None
     data_nascimento: date | None = None

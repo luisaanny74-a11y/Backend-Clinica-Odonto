@@ -1,4 +1,6 @@
-from flask import Blueprint
+from io import BytesIO
+
+from flask import Blueprint, jsonify, request, send_file
 
 from app.api.helpers import responds, validate
 from app.schemas.clinico import (
@@ -14,6 +16,7 @@ from app.schemas.clinico import (
     MedicamentoUpdate,
 )
 from app.schemas.paciente import (
+    FotoOut,
     PacienteCreate,
     PacienteCreateOut,
     PacienteListQuery,
@@ -67,6 +70,34 @@ def obter(paciente_id: int):
 def atualizar(paciente_id: int, body: PacienteUpdate):
     """Atualiza o cadastro (campos omitidos são preservados)."""
     return pacientes.update(paciente_id, body)
+
+
+@bp.get("/<int:paciente_id>/foto")
+@auth_required()
+def foto(paciente_id: int):
+    """Foto de perfil (imagem). 404 se o paciente ainda não tem foto."""
+    f = pacientes.get_foto(paciente_id)
+    resposta = send_file(BytesIO(f.conteudo), mimetype=f.mime_type, as_attachment=False,
+                         download_name=f"paciente-{paciente_id}")
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    resposta.headers["Cache-Control"] = "private, no-store"
+    return resposta
+
+
+@bp.put("/<int:paciente_id>/foto")
+@auth_required(*permissions.PATIENT_REGISTRY)
+def enviar_foto(paciente_id: int):
+    """Define ou troca a foto de perfil (multipart, campo `arquivo`; JPG ou PNG de até 2 MB)."""
+    f = pacientes.set_foto(current_user(), paciente_id, request.files.get("arquivo"))
+    return jsonify(FotoOut.model_validate(f, from_attributes=True).model_dump(mode="json"))
+
+
+@bp.delete("/<int:paciente_id>/foto")
+@auth_required(*permissions.PATIENT_REGISTRY)
+@responds(status=204)
+def remover_foto(paciente_id: int):
+    """Remove a foto de perfil."""
+    pacientes.remove_foto(paciente_id)
 
 
 @bp.delete("/<int:paciente_id>")
