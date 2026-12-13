@@ -3,7 +3,8 @@ from __future__ import annotations
 from app import database
 from app.errors import BadRequestError, ConflictError, NotFoundError
 from app.models import (
-    AcaoEventoOdontograma, Odontograma, OdontogramaEvento, OdontogramaRegistro, TipoRegistroOdontograma, Usuario,
+    AcaoEventoOdontograma, Odontograma, OdontogramaEvento, OdontogramaRegistro, PerfilUsuario, TipoRegistroOdontograma,
+    Usuario,
 )
 from app.repositories.odontograma import (
     CondicaoOdontologicaRepository,
@@ -15,6 +16,37 @@ from app.repositories.pacientes import ProntuarioRepository
 from app.schemas.odontograma import RegistroCreate, RegistroOut, RegistroRemocao, RegistroSubstituir, RegistroUpdate
 from app.services import access
 from app.services._utils import apply_changes, field_error
+
+
+def _evento_out(evento: OdontogramaEvento, situacao: str, **troca) -> dict:
+    return {
+        "registro_id": evento.registro_id,
+        "atendimento_id": evento.atendimento_id,
+        "acao": evento.acao,
+        "antes": evento.antes,
+        "depois": evento.depois,
+        "usuario_id": evento.usuario_id,
+        "usuario_nome": evento.usuario_nome,
+        "criado_em": evento.criado_em,
+        "situacao": situacao,
+        **troca,
+    }
+
+
+def _resultado_aprovado(eventos: list[OdontogramaEvento]) -> list[dict]:
+    """Uma marca aprovada vira um único evento, com o estado em que foi aprovada.
+
+    Toda marca pertence a um só atendimento e só muda enquanto a ficha não está aprovada:
+    o último evento dela é como ficou. Apagada antes de enviar, não aparece.
+    """
+    ultimos: dict[int, OdontogramaEvento] = {}
+    for evento in eventos:
+        ultimos[evento.registro_id] = evento
+    return [
+        _evento_out(e, "APROVADA", acao=AcaoEventoOdontograma.CRIADA, antes=None)
+        for e in ultimos.values()
+        if e.depois is not None
+    ]
 
 
 def _snapshot(registro: OdontogramaRegistro) -> dict:
@@ -58,9 +90,8 @@ class OdontogramaService:
         if odontograma is None:  # ainda sem marcações: estrutura vazia, não erro
             return {"id": None, "prontuario_id": prontuario_id, "criado_em": None, "registros": []}
         situacoes = self.registros.situacoes(prontuario_id)
-        registros = odontograma.registros
-        if access.is_reviewer(user):  # sem as marcações de rascunhos
-            registros = [r for r in registros if r.atendimento_id in situacoes]
+        visivel = self._visivel(user, prontuario_id, situacoes)
+        registros = [r for r in odontograma.registros if visivel(r.atendimento_id)]
         return {
             "id": odontograma.id,
             "prontuario_id": odontograma.prontuario_id,
@@ -78,18 +109,46 @@ class OdontogramaService:
         access.ensure_can_view(user, access.get_atendimento(atendimento_id))
         return self.registros.list_by_atendimento(atendimento_id)
 
+    def _visivel(self, user: Usuario, prontuario_id: int, situacoes: dict[int, str]):
+        """De quais atendimentos o usuário vê as marcações.
+
+        Aluno: as aprovadas e as dos próprios atendimentos (rascunho e revisão de colegas, não).
+        Quem revisa: as aprovadas e as em revisão (rascunhos, não). Admin: todas.
+        """
+        if user.perfil == PerfilUsuario.ALUNO:
+            proprios = self.registros.atendimentos_do_aluno(prontuario_id, user.id)
+            return lambda atendimento_id: (
+                atendimento_id in proprios or situacoes.get(atendimento_id) == "APROVADA"
+            )
+        if access.is_reviewer(user):
+            return lambda atendimento_id: atendimento_id in situacoes
+        return lambda atendimento_id: True
+
     def historico(self, user: Usuario, prontuario_id: int) -> dict:
-        """Eventos do mais antigo para o mais novo, com o mesmo filtro do odontograma do prontuário."""
+        """Eventos do mais antigo para o mais novo.
+
+        O que foi aprovado aparece só como ficou na aprovação: as idas e vindas do rascunho
+        (editar, apagar antes de enviar) ficam de fora. Quem revisa vê também, completos, os
+        eventos das fichas em revisão. O admin vê tudo, como foi gravado.
+        """
         if self.prontuarios.get(prontuario_id) is None:
             raise NotFoundError("Prontuário não encontrado.")
         odontograma = self.odontogramas.get_by_prontuario(prontuario_id)
         if odontograma is None:
             return {"eventos": []}
         eventos = self.eventos.list_by_odontograma(odontograma.id)
-        if access.is_reviewer(user):  # sem os eventos de rascunhos
-            visiveis = self.registros.situacoes(prontuario_id)
-            eventos = [e for e in eventos if e.atendimento_id in visiveis]
-        return {"eventos": eventos}
+        situacoes = self.registros.situacoes(prontuario_id)
+
+        def situacao(evento: OdontogramaEvento) -> str:
+            return situacoes.get(evento.atendimento_id, "RASCUNHO")
+
+        if user.perfil != PerfilUsuario.ALUNO and not access.is_reviewer(user):
+            return {"eventos": [_evento_out(e, situacao(e)) for e in eventos]}
+        saida = _resultado_aprovado([e for e in eventos if situacao(e) == "APROVADA"])
+        if access.is_reviewer(user):
+            saida += [_evento_out(e, "EM_REVISAO") for e in eventos if situacao(e) == "EM_REVISAO"]
+        saida.sort(key=lambda e: (e["criado_em"], e["registro_id"]))
+        return {"eventos": saida}
 
     def _evento(self, odontograma_id: int, registro_id: int, atendimento_id: int, usuario: Usuario,
                 acao: AcaoEventoOdontograma, antes: dict | None, depois: dict | None) -> None:

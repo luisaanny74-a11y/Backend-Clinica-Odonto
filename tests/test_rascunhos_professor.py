@@ -133,8 +133,11 @@ def test_situacao_de_cada_marca(client, cena, aluno, outro_aluno, professor, adm
         r = client.get(f"/api/v1/prontuarios/{cena.prontuario}/odontograma", headers=h).json["registros"]
         return {x["atendimento_id"]: x["situacao"] for x in r}
 
-    for h in (aluno[1], outro_aluno[1], admin[1]):
+    # o dono do atendimento e o admin veem tudo; o colega, só o aprovado
+    for h in (aluno[1], admin[1]):
         assert situacoes(h) == {aid: situacao, outro: "APROVADA"}
+    so_aprovado = {outro: "APROVADA"} if situacao != "APROVADA" else {aid: situacao, outro: "APROVADA"}
+    assert situacoes(outro_aluno[1]) == so_aprovado
     esperado = {outro: "APROVADA"} if situacao == "RASCUNHO" else {aid: situacao, outro: "APROVADA"}
     assert situacoes(hp) == esperado
 

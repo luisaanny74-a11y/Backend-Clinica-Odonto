@@ -51,13 +51,15 @@ def url(a, reg, acao):
 
 
 # --- histórico de eventos -------------------------------------------------------------
-def test_historico_registra_criacao_edicao_e_exclusao(client, aluno, pront, especialidade_id, condicoes):
+def test_historico_registra_criacao_edicao_e_exclusao(client, admin, aluno, pront, especialidade_id, condicoes):
     a = novo_atendimento(client, aluno[1], pront, especialidade_id)
     reg = marca(client, aluno[1], a, condicoes[0])
     assert client.put(f"{A}/{a}/odontograma/registros/{reg}", json={"face": "MESIAL"}, headers=aluno[1]).status_code == 200
     assert client.put(f"{A}/{a}/odontograma/registros/{reg}", json={"face": "MESIAL"}, headers=aluno[1]).status_code == 200  # sem mudança
     assert client.delete(f"{A}/{a}/odontograma/registros/{reg}", headers=aluno[1]).status_code == 204
-    r = client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1])
+    # tudo fica gravado: o admin vê como foi; o aluno, só o que já foi aprovado
+    assert client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json == {"eventos": []}
+    r = client.get(f"{P}/{pront}/odontograma/historico", headers=admin[1])
     assert r.status_code == 200
     eventos = r.json["eventos"]
     assert [e["acao"] for e in eventos] == ["CRIADA", "EDITADA", "EXCLUIDA"]
@@ -77,9 +79,66 @@ def test_historico_nao_mostra_rascunhos_ao_professor_nem_a_recepcao(client, alun
     a = novo_atendimento(client, aluno[1], pront, especialidade_id)
     marca(client, aluno[1], a, condicoes[0])
     assert client.get(f"{P}/{pront}/odontograma/historico", headers=professor[1]).json == {"eventos": []}
-    assert len(client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json["eventos"]) == 1
+    assert client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json == {"eventos": []}
     assert client.get(f"{P}/{pront}/odontograma/historico", headers=recepcao[1]).status_code == 403
     assert client.get(f"{P}/{pront}/odontograma/historico").status_code == 401
+
+
+# --- o que cada um vê ------------------------------------------------------------------
+def registros_vistos(client, headers, pront):
+    return {(r["atendimento_id"], r["situacao"]) for r in client.get(f"{P}/{pront}/odontograma", headers=headers).json["registros"]}
+
+
+def test_aluno_ve_aprovadas_e_as_proprias_nunca_pendentes_de_colegas(client, api, aluno, professor, pront,
+                                                                      especialidade_id, condicoes):
+    colega = api.as_(PerfilUsuario.ALUNO)
+    aprovado = novo_atendimento(client, aluno[1], pront, especialidade_id)
+    marca(client, aluno[1], aprovado, condicoes[0])
+    aprova(client, aluno, professor, aprovado)
+    rascunho = novo_atendimento(client, aluno[1], pront, especialidade_id)
+    marca(client, aluno[1], rascunho, condicoes[0], dente=21)
+    em_revisao = novo_atendimento(client, colega[1], pront, especialidade_id)
+    marca(client, colega[1], em_revisao, condicoes[0], dente=36)
+    ficha = client.post(f"{A}/{em_revisao}/fichas/semiologia", headers=colega[1]).json["id"]
+    assert client.patch(f"{F}/{ficha}/submeter", headers=colega[1]).status_code == 200
+
+    assert registros_vistos(client, aluno[1], pront) == {(aprovado, "APROVADA"), (rascunho, "RASCUNHO")}
+    assert registros_vistos(client, colega[1], pront) == {(aprovado, "APROVADA"), (em_revisao, "EM_REVISAO")}
+    # o professor precisa da ficha em revisão para revisar; rascunho, não
+    assert registros_vistos(client, professor[1], pront) == {(aprovado, "APROVADA"), (em_revisao, "EM_REVISAO")}
+
+
+def test_historico_aprovado_mostra_so_como_a_marca_foi_aprovada(client, api, aluno, professor, pront,
+                                                                 especialidade_id, condicoes):
+    a = novo_atendimento(client, aluno[1], pront, especialidade_id)
+    reg = marca(client, aluno[1], a, condicoes[0])
+    assert client.put(f"{A}/{a}/odontograma/registros/{reg}", json={"face": "MESIAL"}, headers=aluno[1]).status_code == 200
+    apagada = marca(client, aluno[1], a, condicoes[0], dente=21)
+    assert client.delete(f"{A}/{a}/odontograma/registros/{apagada}", headers=aluno[1]).status_code == 204
+    aprova(client, aluno, professor, a)
+
+    colega = api.as_(PerfilUsuario.ALUNO)
+    for headers in (aluno[1], colega[1], professor[1]):
+        eventos = client.get(f"{P}/{pront}/odontograma/historico", headers=headers).json["eventos"]
+        assert len(eventos) == 1, eventos
+        (evento,) = eventos
+        assert evento["registro_id"] == reg and evento["acao"] == "CRIADA" and evento["situacao"] == "APROVADA"
+        assert evento["antes"] is None and evento["depois"]["face"] == "MESIAL"
+
+
+def test_professor_ve_as_edicoes_da_ficha_em_revisao_e_o_colega_nao(client, api, aluno, professor, pront,
+                                                                     especialidade_id, condicoes):
+    a = novo_atendimento(client, aluno[1], pront, especialidade_id)
+    reg = marca(client, aluno[1], a, condicoes[0])
+    assert client.put(f"{A}/{a}/odontograma/registros/{reg}", json={"face": "MESIAL"}, headers=aluno[1]).status_code == 200
+    ficha = client.post(f"{A}/{a}/fichas/semiologia", headers=aluno[1]).json["id"]
+    assert client.patch(f"{F}/{ficha}/submeter", headers=aluno[1]).status_code == 200
+
+    eventos = client.get(f"{P}/{pront}/odontograma/historico", headers=professor[1]).json["eventos"]
+    assert [(e["acao"], e["situacao"]) for e in eventos] == [("CRIADA", "EM_REVISAO"), ("EDITADA", "EM_REVISAO")]
+    colega = api.as_(PerfilUsuario.ALUNO)
+    assert client.get(f"{P}/{pront}/odontograma/historico", headers=colega[1]).json == {"eventos": []}
+    assert client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json == {"eventos": []}
 
 
 # --- substituir -----------------------------------------------------------------------
@@ -96,8 +155,9 @@ def test_substituir_cria_registro_novo_e_preserva_o_aprovado(client, aluno, cena
     assert original["tipo"] == "MARCA" and original["substitui_id"] is None
     nova = next(x for x in registros if x["id"] == r.json["id"])
     assert nova["situacao"] == "RASCUNHO"
-    acoes = [e["acao"] for e in client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json["eventos"]]
-    assert acoes == ["CRIADA", "CRIADA"]
+    # no histórico, só o aprovado: a mudança entra quando a ficha dela for aprovada
+    eventos = client.get(f"{P}/{pront}/odontograma/historico", headers=aluno[1]).json["eventos"]
+    assert [(e["registro_id"], e["situacao"]) for e in eventos] == [(c["reg"], "APROVADA")]
 
 
 def test_substituir_exige_motivo_e_mudanca(client, aluno, cenario):

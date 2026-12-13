@@ -32,6 +32,16 @@ class RegistroOdontogramaRepository(BaseRepository[OdontogramaRegistro]):
             )
         )
 
+    def atendimentos_do_aluno(self, prontuario_id: int, aluno_id: int) -> set[int]:
+        """Atendimentos deste prontuário feitos pelo aluno."""
+        return set(
+            db.session.scalars(
+                select(Atendimento.id).where(
+                    Atendimento.prontuario_id == prontuario_id, Atendimento.aluno_id == aluno_id
+                )
+            )
+        )
+
     def situacoes(self, prontuario_id: int) -> dict[int, str]:
         """Situação dos atendimentos do prontuário com alguma ficha que já saiu do rascunho."""
         situacoes: dict[int, str] = {}

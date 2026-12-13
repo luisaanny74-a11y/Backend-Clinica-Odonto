@@ -101,6 +101,8 @@ class EventoOdontogramaOut(OutputSchema):
     usuario_id: int
     usuario_nome: str | None = None
     criado_em: datetime
+    # Situação do atendimento do evento: o app mostra no histórico do dente só o aprovado.
+    situacao: Literal["RASCUNHO", "EM_REVISAO", "APROVADA"] = "RASCUNHO"
 
 
 class HistoricoOdontogramaOut(OutputSchema):
